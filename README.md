@@ -109,7 +109,7 @@ autogo --version
 
 AutoGo 维护一套通用 Harness 资源。Agent 参数只决定目标路径、治理文件名和 Manifest 归属，不会生成两套不同的工作流正文。
 
-20 个 Skill 不各自维护重复的“后续路由”章节。主流程、失败回流和旁路能力统一记录在所选 Agent 目录下的 `workflows/SKILL-GRAPH.md`，减少多处同步造成的漂移。
+20 个 Skill 不各自维护重复的“后续路由”章节。主流程、失败回流和旁路能力统一记录在项目根 `AGENTS.md` 或 `CLAUDE.md` 的“标准运行循环与 Skill 路由”章节，减少多处同步造成的漂移。
 
 ### 3.1 Codex
 

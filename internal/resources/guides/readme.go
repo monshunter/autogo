@@ -19,7 +19,7 @@ var readmeContent = `# Personal Agent Harness
 - 工程治理：项目根 \u0060{{INSTRUCTIONS_FILE}}\u0060 的 Harness 托管区块；
 - 规范 Skills：\u0060{{AGENT_DIR}}/skills/autogo-<name>/SKILL.md\u0060；
 - 风险工作流：\u0060{{AGENT_DIR}}/workflows/RISK-WORKFLOWS.md\u0060；
-- Skill 图谱：\u0060{{AGENT_DIR}}/workflows/SKILL-GRAPH.md\u0060；
+- Skill 图谱：项目根 \u0060{{INSTRUCTIONS_FILE}}\u0060 的“标准运行循环与 Skill 路由”章节；
 - 模板：\u0060{{AGENT_DIR}}/templates/\u0060；
 - 内部辅助：\u0060{{AGENT_DIR}}/internal/\u0060。
 `

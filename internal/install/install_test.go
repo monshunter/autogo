@@ -155,6 +155,51 @@ func TestInstallIsIdempotent(t *testing.T) {
 	}
 }
 
+func TestInstallRetiresStandaloneSkillGraph(t *testing.T) {
+	tests := []struct {
+		agentName string
+		relative  string
+	}{
+		{agentName: "codex", relative: ".agents/workflows/SKILL-GRAPH.md"},
+		{agentName: "claude-code", relative: ".claude/workflows/SKILL-GRAPH.md"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.agentName, func(t *testing.T) {
+			root := t.TempDir()
+			options := Options{Target: root, Agent: test.agentName, AutogoVersion: integrationVersion}
+			if _, err := Install(options); err != nil {
+				t.Fatal(err)
+			}
+
+			standaloneGraph := []byte("# Skill Graph\n")
+			writeTestFile(t, filepath.Join(root, filepath.FromSlash(test.relative)), standaloneGraph, 0o644)
+			previous, found, err := loadManifest(root, test.agentName)
+			if err != nil || !found {
+				t.Fatalf("load manifest: found=%v err=%v", found, err)
+			}
+			previous.ManagedFiles[test.relative] = hashBytes(standaloneGraph)
+			manifestData, err := encodeManifest(previous)
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeTestFile(t, filepath.Join(root, manifestRelative(test.agentName)), manifestData, 0o644)
+
+			report, err := Install(options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !containsString(report.RemovedObsolete, test.relative) {
+				t.Fatalf("standalone skill graph was not retired: %#v", report)
+			}
+			if _, ok := findPathWithSuffix(report.Backups, "/"+test.agentName+"/"+test.relative); !ok {
+				t.Fatalf("standalone skill graph backup is missing: %#v", report.Backups)
+			}
+			assertNotExists(t, filepath.Join(root, filepath.FromSlash(test.relative)))
+		})
+	}
+}
+
 func TestLocalModificationCreatesConflictAndForceBacksUp(t *testing.T) {
 	root := t.TempDir()
 	const firstVersion = "1.0.0-test"

@@ -46,8 +46,8 @@ var legacyUnprefixedSkillNames = []string{
 }
 
 var retiredManagedFiles = map[string][]string{
-	"codex":       legacyUnprefixedSkillPaths(".agents"),
-	"claude-code": append(legacyUnprefixedSkillPaths(".claude"), ".claude/skills/continue/SKILL.md", ".claude/skills/evo/SKILL.md"),
+	"codex":       append(legacyUnprefixedSkillPaths(".agents"), ".agents/workflows/SKILL-GRAPH.md"),
+	"claude-code": append(legacyUnprefixedSkillPaths(".claude"), ".claude/skills/continue/SKILL.md", ".claude/skills/evo/SKILL.md", ".claude/workflows/SKILL-GRAPH.md"),
 }
 
 func legacyUnprefixedSkillPaths(agentDir string) []string {

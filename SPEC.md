@@ -466,7 +466,7 @@ Harness：autogo-harness-init, autogo-harness-evolve
 失败、重试与幂等
 ```
 
-Skill 不重复维护“后续路由”章节。跨 Skill 的主路径、失败回流和旁路能力统一由 `workflows/SKILL-GRAPH.md` 承载，避免路由事实散落在 20 份定义中产生漂移。
+Skill 不重复维护“后续路由”章节。跨 Skill 的主路径、失败回流和旁路能力统一由项目根 `AGENTS.md` 或 `CLAUDE.md` 的“标准运行循环与 Skill 路由”章节承载，避免路由事实散落在 20 份定义中产生漂移。
 
 所有 Skill 都明确：
 
@@ -476,7 +476,7 @@ Skill 不重复维护“后续路由”章节。跨 Skill 的主路径、失败�
 - 同一失败重复时停止机械重试；
 - 范围或风险变化时返回 `autogo-change-intake`。
 
-每个 Agent 都直接获得这 20 个完整 Skill。Go 源码中的通用 Skill 是唯一正文事实源，Skill Graph 是跨 Skill 路由的唯一图谱事实源；Agent 适配器只改变安装路径和需要渲染的治理文件名。
+每个 Agent 都直接获得这 20 个完整 Skill。Go 源码中的通用 Skill 是唯一正文事实源，根治理区块中的 Skill Graph 是跨 Skill 路由的唯一图谱事实源；Agent 适配器只改变安装路径和需要渲染的治理文件名。
 
 ---
 

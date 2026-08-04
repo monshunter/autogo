@@ -4,7 +4,6 @@ import "autogo/internal/resources/model"
 
 var all = []model.Asset{
 	risk,
-	skillGraph,
 }
 
 func All() []model.Asset {

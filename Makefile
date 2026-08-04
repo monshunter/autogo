@@ -52,12 +52,12 @@ acceptance: prepare-temp
 	cd "$(TEMP_DIR)" && test -f claude-project/.autogo/manifests/claude-code.json
 	cd "$(TEMP_DIR)" && test "$$(find codex-project/.agents/skills -type f -name SKILL.md | wc -l | tr -d ' ')" = 20
 	cd "$(TEMP_DIR)" && test "$$(find claude-project/.claude/skills -type f -name SKILL.md | wc -l | tr -d ' ')" = 20
-	cd "$(TEMP_DIR)" && for dir in codex-project/.agents/skills/*; do name="$${dir##*/}"; case "$$name" in autogo-*) ;; *) exit 1 ;; esac; grep -q "^name: $$name$$" "$$dir/SKILL.md"; grep -q "$$name" codex-project/.agents/workflows/SKILL-GRAPH.md; done
-	cd "$(TEMP_DIR)" && for dir in claude-project/.claude/skills/*; do name="$${dir##*/}"; case "$$name" in autogo-*) ;; *) exit 1 ;; esac; grep -q "^name: $$name$$" "$$dir/SKILL.md"; grep -q "$$name" claude-project/.claude/workflows/SKILL-GRAPH.md; done
+	cd "$(TEMP_DIR)" && for dir in codex-project/.agents/skills/*; do name="$${dir##*/}"; case "$$name" in autogo-*) ;; *) exit 1 ;; esac; grep -q "^name: $$name$$" "$$dir/SKILL.md"; grep -q "$$name" codex-project/AGENTS.md; done
+	cd "$(TEMP_DIR)" && for dir in claude-project/.claude/skills/*; do name="$${dir##*/}"; case "$$name" in autogo-*) ;; *) exit 1 ;; esac; grep -q "^name: $$name$$" "$$dir/SKILL.md"; grep -q "$$name" claude-project/CLAUDE.md; done
 	cd "$(TEMP_DIR)" && test -f codex-project/.agents/templates/component/AGENTS.md.tmpl
 	cd "$(TEMP_DIR)" && test -f claude-project/.claude/templates/component/CLAUDE.md.tmpl
-	cd "$(TEMP_DIR)" && test -f codex-project/.agents/workflows/SKILL-GRAPH.md
-	cd "$(TEMP_DIR)" && test -f claude-project/.claude/workflows/SKILL-GRAPH.md
+	cd "$(TEMP_DIR)" && test ! -e codex-project/.agents/workflows/SKILL-GRAPH.md
+	cd "$(TEMP_DIR)" && test ! -e claude-project/.claude/workflows/SKILL-GRAPH.md
 	cd "$(TEMP_DIR)" && grep -q 'harness-version: "0.2.0"' codex-project/.agents/skills/autogo-change-intake/SKILL.md
 	cd "$(TEMP_DIR)" && grep -q 'harness-version: "0.2.0"' claude-project/.claude/skills/autogo-change-intake/SKILL.md
 	cd "$(TEMP_DIR)" && ! grep -R -F -q '\u0060' codex-project/.agents claude-project/.claude

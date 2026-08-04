@@ -12,14 +12,14 @@ import (
 
 func TestCatalogShapeAndContent(t *testing.T) {
 	files := Files()
-	if got, want := len(files), 45; got != want {
+	if got, want := len(files), 44; got != want {
 		t.Fatalf("Files() count = %d, want %d", got, want)
 	}
 
 	wantKinds := map[string]int{
 		"skills/":    20,
 		"templates/": 16,
-		"workflows/": 2,
+		"workflows/": 1,
 		"internal/":  4,
 	}
 	gotKinds := map[string]int{}
@@ -93,7 +93,7 @@ func TestCatalogShapeAndContent(t *testing.T) {
 	}
 }
 
-func TestSkillRoutingLivesOnlyInWorkflowGraph(t *testing.T) {
+func TestSkillRoutingLivesOnlyInRootContract(t *testing.T) {
 	const routeHeading = "## 后续路由"
 	render := strings.NewReplacer(
 		"{{AGENT_DIR}}", ".agent-test",
@@ -101,13 +101,29 @@ func TestSkillRoutingLivesOnlyInWorkflowGraph(t *testing.T) {
 		"{{AUTOGO_VERSION}}", "test-version",
 	)
 
-	var graph string
+	var rootContract string
+	for _, block := range Blocks() {
+		if block.Name == "ROOT-CONTRACT" {
+			rootContract = block.Content
+			break
+		}
+	}
+	if rootContract == "" {
+		t.Fatal("root contract is missing")
+	}
+	for _, required := range []string{
+		"## 1. 项目概述 & 项目结构",
+		"由 LLM 在首次接入项目或本节尚未填充时",
+		"```mermaid",
+	} {
+		if !strings.Contains(rootContract, required) {
+			t.Errorf("root contract does not contain %q", required)
+		}
+	}
+
 	skillNames := make([]string, 0, 20)
 	for _, asset := range Files() {
-		switch {
-		case asset.Path == "workflows/SKILL-GRAPH.md":
-			graph = asset.Content
-		case strings.HasPrefix(asset.Path, "skills/") && strings.HasSuffix(asset.Path, "/SKILL.md"):
+		if strings.HasPrefix(asset.Path, "skills/") && strings.HasSuffix(asset.Path, "/SKILL.md") {
 			if strings.Contains(asset.Content, routeHeading) {
 				t.Errorf("skill %q contains route section", asset.Path)
 			}
@@ -126,12 +142,9 @@ func TestSkillRoutingLivesOnlyInWorkflowGraph(t *testing.T) {
 	if got, want := len(skillNames), 20; got != want {
 		t.Fatalf("skill count = %d, want %d", got, want)
 	}
-	if graph == "" {
-		t.Fatal("workflow skill graph is missing")
-	}
 	for _, skillName := range skillNames {
-		if !strings.Contains(graph, skillName) {
-			t.Errorf("workflow skill graph does not cover %q", skillName)
+		if !strings.Contains(rootContract, skillName) {
+			t.Errorf("root contract skill graph does not cover %q", skillName)
 		}
 	}
 }

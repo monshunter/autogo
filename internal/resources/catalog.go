@@ -19,7 +19,7 @@ const (
 )
 
 var catalogFiles = func() []Asset {
-	files := make([]Asset, 0, 45)
+	files := make([]Asset, 0, 44)
 	files = append(files, guides.All()...)
 	files = append(files, helpers.All()...)
 	files = append(files, skills.All()...)
