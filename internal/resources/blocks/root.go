@@ -26,11 +26,11 @@ var rootContent = `# AGENT CODING 指令
 
 ### NATIVE-001 原生 Agent 是唯一控制面
 
-Agent 负责理解目标、评估风险、拆解任务、选择工作流、调用工具、维护状态和判断完成。Harness 不要求用户通过 Work、Doc、Component CRUD 命令驱动项目，也不安装项目根 \u0060./harness\u0060 Runtime。
+Agent 负责理解目标、评估风险、拆解任务、选择工作流、调用工具、维护状态和判断完成。\u0060PROGRESS.md\u0060 是项目内 Agent 可恢复的工作生命周期入口，不是独立 Runtime 或用户 CRUD 界面；Harness 不安装项目根 \u0060./harness\u0060 Runtime。
 
 ### NATIVE-002 意图驱动，而非命令驱动
 
-用户只需表达需求、反馈、恢复或演进意图，也可显式调用带 \u0060autogo-\u0060 前缀的 Skill。任务记录、Spec、Design、Plan、Progress、局部 \u0060{{INSTRUCTIONS_FILE}}\u0060 和索引由对应 Skill 在需要时自动创建或更新；不得要求用户先登记任务或创建文档。
+用户只需表达需求、反馈、恢复或演进意图，也可显式调用带 \u0060autogo-\u0060 前缀的 Skill。Agent 先从 \u0060PROGRESS.md\u0060 获取、创建或对账当前 Plan 与子 Spec，再调用对应 Skill；任务记录、Spec、Design、Plan、局部 \u0060{{INSTRUCTIONS_FILE}}\u0060 和索引均由 Agent 自动维护，不得要求用户手工登记。
 
 ### NATIVE-003 Agent 决策，工具辅助
 
@@ -40,18 +40,34 @@ Agent 负责理解目标、评估风险、拆解任务、选择工作流、调�
 
 \u0060{{AGENT_DIR}}/skills/\u0060 保存完整规范 Skill；AutoGo 将同一组内置资源渲染到所选 Agent 的原生发现路径，不维护第二份流程正文。
 
-### NATIVE-004 渐进式形式化
+### NATIVE-004 Progress 驱动、制品渐进式形式化
 
-只增加当前风险和复杂度真正需要的制品：
+进入 Harness 工作生命周期的项目任务始终维护最小 \u0060PROGRESS.md\u0060 条目；长篇 Spec、Design、Plan、Review 和 Workgraph 仍按风险和复杂度渐进创建：
 
 | 级别 | 默认持久化 |
 |---|---|
-| R0 | 不创建任务状态；直接执行和验证 |
-| R1 | 使用 Agent 原生 Todo、轻量 Plan 或必要 Journal；通常不创建全局进度文件 |
-| R2 | 按需创建 Spec、Design、Plan、Review、E2E；仅跨阶段、跨会话或需要全局视图时维护根 \u0060PROGRESS.md\u0060 |
+| R0 | 在 \u0060PROGRESS.md\u0060 维护最小 Plan/Spec 状态；可不创建独立长篇制品，直接执行和验证 |
+| R1 | 在 Progress 下维护 Plan/Spec；使用轻量 Plan、Agent 原生 Todo 或必要 Journal |
+| R2 | 在 Progress 下维护 Plan/Spec；按需创建正式 Spec、Design、Plan、Review、集成或 E2E |
 | R3 / 多 Agent 并行 | 在 R2 基础上，确有复杂依赖时才启用可选 \u0060WORKGRAPH.yaml\u0060 |
 
-不得为小改动机械创建全套文档、空工作区或任务节点。
+安装器不预建项目任务；Agent 在首次真实任务开始时创建 Progress。不得为小改动机械创建全套长篇文档或空工作区。
+
+### NATIVE-005 Plan 管理 Spec 的统一生命周期
+
+\u0060PROGRESS.md\u0060 使用 \u0060Objective → Plan → Spec\u0060 层级。Plan 是父工作单元，负责子 Spec 清单、依赖、执行顺序和汇总完成；Spec 是最小可独立验收的行为子单元。独立 Plan 文档必须列出 \u0060managed_specs\u0060，独立 Spec 文档必须声明 \u0060parent_plan\u0060；轻量任务也必须在 Progress 中保留同样关系。
+
+每轮工作固定执行：
+
+1. 读取 Progress；不存在则根据当前用户目标创建最小 Objective、Plan 和 Spec；
+2. 用 Git、代码、测试、运行状态和持久制品对账，修正陈旧状态；
+3. 从当前 Plan 选择依赖已满足、最高优先级的一个 ready Spec，标记为 in_progress；
+4. 针对该 Spec 调用最小充分 Skill 路径；Plan Checklist 每项必须映射到子 Spec 和验收 ID；
+5. 只有验证成功且 Evidence 可复核时，才勾选 Spec 验收项和 Plan Checklist；失败、阻塞和偏离如实记录；
+6. Skill 或阶段退出前回写 Progress 的实际状态、Evidence、Next Action 和时间；
+7. 当前 Spec 关闭后汇总父 Plan，将依赖已满足的 queued Spec 转为 ready；若仍有 ready Spec，立即选择下一项继续循环。只有全部完成、明确阻塞、Human Gate、风险升级或用户要求停止时才退出。
+
+状态汇总不得依赖主观百分比：Spec 仅在全部验收标准有当前 Evidence 时标记 verified；Plan 仅在全部未取消子 Spec verified 且 Plan Checklist 完成时标记 closed；Objective 仅在全部未取消 Plan closed 时标记 closed。文档的 draft/review/approved/superseded 表示制品生命周期，Progress 的 queued/ready/in_progress/blocked/verified/closed 表示交付状态，两者不得混用。并行时每个 Agent/Worktree 领取不同 Spec，由主 Agent 统一回写父 Plan。
 
 ## 4. 工程原则
 
@@ -109,9 +125,9 @@ Agent 负责理解目标、评估风险、拆解任务、选择工作流、调�
 
 整体风险取以下维度的最高值，不取平均：影响范围、可逆性、数据与状态、外部副作用、兼容性、安全与权限、持续成本、不确定性、验证能力。
 
-- **R0 / Fast**：只读分析、格式、注释、非行为文档和机械修正。基础检查后直接闭环。
-- **R1 / Standard**：单组件、可逆、已有契约内的局部变更。轻量 Plan、定向测试和自审查。
-- **R2 / Strict**：新行为、跨组件、公共契约、依赖、持久状态或环境变化。按需使用 Spec、Solution Design、Plan、独立 Review、集成或 E2E；只有跨阶段、跨会话或需要全局视图时才维护 \u0060PROGRESS.md\u0060。
+- **R0 / Fast**：只读分析、格式、注释、非行为文档和机械修正。在 Progress 中维护最小 Plan/Spec 状态，基础检查后直接闭环。
+- **R1 / Standard**：单组件、可逆、已有契约内的局部变更。在 Progress 中维护 Plan/Spec，使用轻量 Plan、定向测试和自审查。
+- **R2 / Strict**：新行为、跨组件、公共契约、依赖、持久状态或环境变化。在 Progress 中维护 Plan/Spec，按需使用正式 Spec、Solution Design、Plan、独立 Review、集成或 E2E。
 - **R3 / Controlled**：生产部署、数据删除、不可逆 Migration、Secret、权限、计费或公开发布。在 R2 基础上增加预检、备份、回滚、Human Gate、部署后验证和审计。
 
 规则：无法判断时至少上调一级；无法验证时不得降低风险；时间紧急只能缩小范围，不能降低风险；真正副作用前才请求最小必要确认。
@@ -126,12 +142,16 @@ Observe → Understand → Decide → Act → Verify → Reconcile → Close
 
 \u0060\u0060\u0060mermaid
 flowchart TD
-  U[用户目标] --> H{需要项目最小初始化?}
-  H -->|是| HI[autogo-harness-init] --> I[autogo-change-intake]
-  H -->|否| I
-  C[用户要求恢复或继续] --> WC[autogo-work-continue]
-  WC --> I
-  I --> Q{需要调查?}
+  U[用户目标] --> PG[读取或初始化 PROGRESS.md]
+  C[用户要求恢复或继续] --> WC[autogo-work-continue] --> PG
+  PG --> H{需要项目最小初始化?}
+  H -->|是| HI[autogo-harness-init] --> RC[以 Git、测试和运行事实对账]
+  H -->|否| RC
+  RC --> I[autogo-change-intake<br/>建立或更新父 Plan 与子 Spec]
+  I --> PICK{选择一个 ready Spec}
+  PICK -->|无且全部 closed| DONE[完成]
+  PICK -->|无且存在阻塞| STOP[BLOCKED / Human Gate]
+  PICK -->|有| Q{需要调查?}
   Q -->|是| INV[autogo-investigate]
   Q -->|否| S{需要 Spec?}
   INV --> S
@@ -157,10 +177,14 @@ flowchart TD
   G -->|否| CL
   G -->|是| DEP[autogo-deploy]
   DEP --> CL
-  CL --> K{可复用知识?}
+  CL --> WB[回写 Spec / Plan / PROGRESS.md]
+  WB --> NEXT{仍有 ready Spec?}
+  NEXT -->|是| PICK
+  NEXT -->|否且全部 closed| K{可复用知识?}
+  NEXT -->|否且存在阻塞| STOP
   K -->|Bug| B[autogo-bug-report]
   K -->|Harness 经验| SRV[autogo-session-review]
-  K -->|否| DONE[完成]
+  K -->|否| DONE
   B --> DONE
   SRV --> EVO[autogo-harness-evolve]
 \u0060\u0060\u0060
@@ -178,9 +202,9 @@ flowchart TD
 - \u0060docs/\u0060 保存长期、可审阅、可版本控制的知识；运行日志、截图和临时制品使用项目已有制品目录或按需创建的临时目录。
 - docs 子工作区在首次真正需要时懒创建，并同时创建 \u0060README.md\u0060 与 \u0060INDEX.md\u0060；不得在安装阶段预建大量空目录。
 - \u0060README.md\u0060 是稳定使用说明，\u0060INDEX.md\u0060 是动态制品索引。索引由 Agent 直接维护或调用 \u0060{{AGENT_DIR}}/internal/build_index.py\u0060 更新，用户无需执行命令。
-- \u0060PROGRESS.md\u0060 是复杂、跨阶段或跨会话任务的 Agent 维护进度视图，表达 Objective/Workstream/Change 的树形分解以及必要的跨任务依赖；风险等级本身不机械触发该文件。
+- \u0060PROGRESS.md\u0060 是所有 Harness 项目工作循环的 Agent 维护生命周期视图，表达 Objective/Plan/Spec 父子关系、跨 Spec 依赖、当前焦点、Evidence 和 Next Action；每轮开始读取或创建，每轮结束回写。
 - \u0060WORKGRAPH.yaml\u0060 只在 R3、多 Agent、多 Worktree或复杂 DAG 确有需要时创建；即使存在，也由 Agent 自动维护，不成为用户操作界面。
-- Spec 回答“应当是什么”；Solution Design 回答“内部如何组织”；ADR 记录关键取舍；Plan 回答“当前代码库如何落地”；Journal 记录实际发生；Evidence 证明完成。
+- Plan 是父工作单元，管理子 Spec、依赖、实施顺序、Checklist 和完成汇总；Spec 是可独立验收的行为子单元，回答“应当是什么”；Solution Design 回答“内部如何组织”；ADR 记录关键取舍；Journal 记录实际发生；Evidence 证明完成。
 
 ## 9. 协作与 Human Gate
 
@@ -201,8 +225,10 @@ flowchart TD
 3. Spec/Design/Plan/代码/文档完成对账；
 4. 高风险变更验证回滚或恢复路径；
 5. 必要 Evidence 已记录；
-6. \u0060PROGRESS.md\u0060、Journal 或可选 Workgraph 与实际状态一致；
-7. 剩余问题、范围外发现和未验证项被明确说明。
+6. Spec 验收项与 Plan Checklist 已逐项按 Evidence 更新，未验证项不得打勾；
+7. \u0060PROGRESS.md\u0060、Journal 或可选 Workgraph 与实际状态一致，父 Plan 与 Objective 已按子项汇总；
+8. 剩余问题、范围外发现和未验证项被明确说明；
+9. 已从 Progress 选择下一 ready Spec 继续，或明确记录全部完成、阻塞、Human Gate、风险升级或停止原因。
 `
 
 var root = model.Block{

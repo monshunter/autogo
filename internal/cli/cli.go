@@ -170,7 +170,7 @@ func printReport(output io.Writer, report install.Report) {
 	if len(report.Conflicts) > 0 {
 		fmt.Fprintln(output, "proposed upstream content was written under .autogo/conflicts/")
 	}
-	fmt.Fprintln(output, "No project task runtime or mandatory project state was installed.")
+	fmt.Fprintln(output, "No project task runtime or active project state was installed; the Agent creates PROGRESS.md when the first real work lifecycle starts.")
 }
 
 func printItems(output io.Writer, title string, items []string) {

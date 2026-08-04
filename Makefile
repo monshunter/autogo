@@ -52,6 +52,11 @@ acceptance: prepare-temp
 	cd "$(TEMP_DIR)" && test -f claude-project/.autogo/manifests/claude-code.json
 	cd "$(TEMP_DIR)" && test "$$(find codex-project/.agents/skills -type f -name SKILL.md | wc -l | tr -d ' ')" = 20
 	cd "$(TEMP_DIR)" && test "$$(find claude-project/.claude/skills -type f -name SKILL.md | wc -l | tr -d ' ')" = 20
+	cd "$(TEMP_DIR)" && grep -q 'Objective → Plan → Spec' codex-project/AGENTS.md && grep -q 'Objective → Plan → Spec' claude-project/CLAUDE.md
+	cd "$(TEMP_DIR)" && grep -q 'managed_specs:' codex-project/.agents/templates/documents/plan.md.tmpl && grep -q 'managed_specs:' claude-project/.claude/templates/documents/plan.md.tmpl
+	cd "$(TEMP_DIR)" && grep -q 'parent_plan:' codex-project/.agents/templates/documents/spec.md.tmpl && grep -q 'parent_plan:' claude-project/.claude/templates/documents/spec.md.tmpl
+	cd "$(TEMP_DIR)" && grep -q '才勾选对应 Plan Item/Spec AC' codex-project/.agents/skills/autogo-tdd/SKILL.md && grep -q '才勾选对应 Plan Item/Spec AC' claude-project/.claude/skills/autogo-tdd/SKILL.md
+	cd "$(TEMP_DIR)" && grep -q '将依赖已满足的 queued Spec 转为 ready' codex-project/.agents/skills/autogo-change-close/SKILL.md && grep -q '将依赖已满足的 queued Spec 转为 ready' claude-project/.claude/skills/autogo-change-close/SKILL.md
 	cd "$(TEMP_DIR)" && for dir in codex-project/.agents/skills/*; do name="$${dir##*/}"; case "$$name" in autogo-*) ;; *) exit 1 ;; esac; grep -q "^name: $$name$$" "$$dir/SKILL.md"; grep -q "$$name" codex-project/AGENTS.md; done
 	cd "$(TEMP_DIR)" && for dir in claude-project/.claude/skills/*; do name="$${dir##*/}"; case "$$name" in autogo-*) ;; *) exit 1 ;; esac; grep -q "^name: $$name$$" "$$dir/SKILL.md"; grep -q "$$name" claude-project/CLAUDE.md; done
 	cd "$(TEMP_DIR)" && test -f codex-project/.agents/templates/component/AGENTS.md.tmpl

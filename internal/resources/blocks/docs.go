@@ -18,6 +18,9 @@ var docsContent = `# docs 作用域 Agent 契约
 8. 大体积日志、截图、录像和二进制制品不直接放入 docs；文档只保存引用和摘要。
 9. 文档结论必须区分事实、假设、建议和 Evidence。
 10. 当前组件存在更具体 \u0060{{INSTRUCTIONS_FILE}}\u0060 时，相关文档同时遵守其领域规则。
+11. Plan 是父工作单元：Plan Front Matter 使用 \u0060managed_specs\u0060，子 Spec 使用 \u0060parent_plan\u0060；两者必须与根 \u0060PROGRESS.md\u0060 的 Objective → Plan → Spec 关系一致。
+12. Spec 验收项使用稳定 AC ID，Plan Checklist 项引用 Child Spec / Acceptance ID；只有当前 Evidence 成立时才可打勾。
+13. Review 必须绑定被审制品 ID 和 revision；Review PASS 只表示制品可进入下一阶段，不替代交付验收或 Progress 的 verified/closed。
 `
 
 var docs = model.Block{

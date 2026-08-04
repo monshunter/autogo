@@ -20,6 +20,7 @@ metadata:
 - 部署失败后的恢复或重部署
 
 ## 输入与发现
+- Progress 中当前父 Plan、子 Spec、部署 Plan Items 和 Human Gate 状态
 - 批准的版本/Diff、目标环境、部署入口
 - 预检、备份、回滚、健康检查和 Smoke/E2E 方案
 
@@ -27,25 +28,28 @@ metadata:
 - 部署记录、版本和环境
 - 健康检查、Smoke/E2E 与观察 Evidence
 - 失败回滚结果和剩余风险
+- 已回写的 Spec AC、Plan Checklist 和 Progress 部署状态
 
 ## 副作用与 Human Gate
 部署和外部副作用；生产、数据、权限、Secret 和公开发布必须 Human Gate。
 
 ## 执行步骤
-1. 确认目标环境、版本、配置和变更范围
-2. 执行预检、Diff/Dry-run、容量和依赖检查
-3. 为不可逆部分建立备份和回滚点
-4. 在 Human Gate 之前完成所有可安全准备
-5. 获得必要批准后执行部署
-6. 验证健康、指标、日志和核心场景
-7. 失败立即停止扩散并回滚/调查
-8. 记录 Evidence 和最终状态
+1. 从 Progress 确认当前子 Spec、父 Plan、部署项和 Human Gate
+2. 确认目标环境、版本、配置和变更范围
+3. 执行预检、Diff/Dry-run、容量和依赖检查
+4. 为不可逆部分建立备份和回滚点
+5. 在 Human Gate 之前完成所有可安全准备并回写等待状态
+6. 获得必要批准后执行部署
+7. 验证健康、指标、日志和核心场景
+8. 失败立即停止扩散并回滚/调查
+9. 只有部署后验证通过才勾选对应 AC/Plan Items，并回写 Progress Evidence、状态和 Next Action
 
 ## 验证与完成
 - 实际运行版本与目标一致
 - 健康检查和核心场景通过
 - 无新增严重告警或数据异常
 - 回滚路径可用且审计完整
+- 部署状态与 Progress、Spec AC 和 Plan Checklist 一致
 
 ## 失败、重试与幂等
 部署命令成功但健康失败仍视为失败；回滚失败时立即升级并保留现场。

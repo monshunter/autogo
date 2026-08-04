@@ -68,10 +68,10 @@ v0.1.1 已完成第二控制面的移除。v0.2.0 不改变这一运行模型，
 1. Codex 与 Claude Code 是当前支持的原生 Agent，也是项目工作的唯一运行控制面；
 2. 用户通过自然语言或显式调用 `autogo-work-continue`、`autogo-harness-evolve` 表达意图；
 3. Agent 根据上下文和 R0-R3 风险自主选择 Skill、制品和验证强度；
-4. Work、Doc、Progress 和组件治理文件由 Agent 自动创建和更新；
+4. `PROGRESS.md` 由 Agent 在首次真实工作开始时创建并作为循环入口；Plan、Spec、Doc 和组件治理文件由 Agent 自动创建和更新；
 5. `autogo` 只负责 Harness 的安装、更新和迁移；
 6. 目标项目不安装用户可见 Harness Runtime 或 CRUD CLI；
-7. 低风险工作保持轻量，复杂工作才逐渐引入 Spec、Design、Plan、Progress 和可选 Workgraph；
+7. 所有真实项目工作在 Progress 中保持最小 Objective → Plan → Spec 状态；低风险工作不创建长篇制品，复杂工作才逐渐引入正式 Spec、Design、Plan、Review 和可选 Workgraph；
 8. 保留分层治理树、Skill Graph、风险工作流、Evidence 和受控演进；
 9. 确定性工具只处理机械问题，不能拥有策略和编排权；
 10. 体系可安全安装到已有项目，保留用户内容和本地修改；
@@ -82,7 +82,7 @@ v0.1.1 已完成第二控制面的移除。v0.2.0 不改变这一运行模型，
 ### 3.2 质量目标
 
 - **AI-Native**：日常入口是自然语言目标，而不是项目管理命令；
-- **一致性**：不建立与原生 Agent 重复的控制状态；
+- **一致性**：Progress 是原生 Agent 维护的可恢复工作视图，不建立独立于原生 Agent 的第二控制面；
 - **完备性**：复杂任务能从目标追溯到实现和 Evidence；
 - **简洁性**：不因模板存在而创建无价值制品；
 - **可验证性**：完成结论可复核；
@@ -171,7 +171,7 @@ Harness 增强原生 Agent，不复制其控制循环。Agent 决定做什么、
 
 ### 6.4 Progressive Formalization
 
-只在风险、复杂度和跨会话需求需要时增加持久结构。形式化程度随任务升级，不是安装时一次性强加。
+首次真实项目工作始终创建最小 `PROGRESS.md` 状态；独立的 Spec、Design、Plan、Review、Journal 和 Workgraph 只在风险与复杂度需要时增加。形式化程度随任务升级，不是安装时一次性强加。
 
 ### 6.5 自顶向下分解、自底向上验证、逐层收敛
 
@@ -386,39 +386,55 @@ AutoGo 不创建上述空目录。Agent 可以直接维护索引，也可调用�
 
 ---
 
-## 11. 渐进式项目状态
+## 11. Progress 驱动的项目状态
 
-### 11.1 R0
+### 11.1 唯一工作循环入口
 
-不创建持久任务对象。完成操作和基础验证后直接返回。
+AutoGo 安装器不预建任务。Agent 在首次真实项目工作开始时读取或创建根 `PROGRESS.md`，此后每轮固定执行：
 
-### 11.2 R1
+```text
+Read / Reconcile Progress
+→ Select one ready Spec from its parent Plan
+→ Execute the minimum Skill path
+→ Verify and record Evidence
+→ Update Spec AC + Plan Checklist
+→ Write back Progress
+→ Promote dependency-satisfied Specs to ready
+→ Select the next ready Spec
+```
 
-优先使用 Agent 原生 Todo、简短 Plan 或必要 Journal。通常在一次会话内闭环，不创建全局进度文件。
+只有所有工作完成、明确阻塞、Human Gate、风险升级或用户要求停止时才退出循环。Progress 是 Agent 维护的恢复视图；Git、代码、测试和运行状态仍是实际事实，发现漂移时必须先修正 Progress。
 
-### 11.3 R2
+### 11.2 Objective → Plan → Spec
 
-当任务需要跨阶段、跨会话或全局协调时，由 Agent 自动创建/更新根 `PROGRESS.md`；单次会话可闭环的 R2 任务不强制创建。推荐表达：
+Progress 使用以下父子关系：
 
 ```text
 Objective
-└── Workstream
-    └── Change
+└── Plan
+    ├── Spec
+    └── Spec
 ```
 
-分解关系是树；跨 Change 的执行依赖可以是 DAG。低层文件修改 Checklist 位于 Plan，不塞入全局进度。
+Plan 是父工作单元，管理子 Spec 清单、依赖、执行顺序、Checklist 和汇总完成；Spec 是最小可独立验收的行为子单元。正式 Plan 使用 `managed_specs`，正式 Spec 使用 `parent_plan`，二者必须与 Progress 一致。一个 Spec 只属于一个父 Plan；跨 Spec 执行依赖可以组成 DAG。
 
-### 11.4 R3 / 多 Agent
+### 11.3 Checklist、Evidence 与状态汇总
 
-只有多 Agent、多 Worktree、复杂依赖、生产变更或确定性协调确有需要时，Agent 才从模板创建可选 `WORKGRAPH.yaml`。
+Spec 验收项使用稳定 AC ID；Plan Checklist 每项引用 Child Spec / Acceptance ID，非行为性步骤标记为 Plan-level。Implement、TDD、集成、E2E 或 Deploy 只有在验证成功并留下当前 Evidence 后才能打勾。
 
-即使使用 Workgraph：
+交付状态严格向上汇总：
 
-- 仍由原生 Agent 维护；
-- 不要求用户 CRUD；
-- 不取代 Git、测试和运行事实；
-- 可在复杂度下降后简化或归档；
-- `PROGRESS.md` 可作为人类视图，但不强制由 CLI 生成。
+- Spec：全部验收项有 Evidence 才能 `verified`；
+- Plan：全部未取消子 Spec `verified` 且 Plan Checklist 完成才能 `closed`；
+- Objective：全部未取消 Plan `closed` 才能 `closed`。
+
+文档的 `draft/review/approved/superseded` 是制品生命周期，Progress 的 `queued/ready/in_progress/blocked/verified/closed` 是交付状态，不得混用。
+
+### 11.4 R0-R3 与 Workgraph
+
+R0/R1 可以只在 Progress 中保存轻量 Plan/Spec 状态，不创建独立长篇文档；R2/R3 按需创建正式 Spec、Design、Plan、Review、E2E 等制品。只有多 Agent、多 Worktree、复杂依赖、生产变更或确定性协调确有需要时，才创建可选 `WORKGRAPH.yaml`。
+
+即使使用 Workgraph，也仍由原生 Agent 维护，不要求用户 CRUD，不取代 Progress 入口和 Git/测试/运行事实，并可在复杂度下降后简化或归档。
 
 ---
 
@@ -428,10 +444,10 @@ Objective
 
 | 等级 | 工作流 | 典型验证 | 用户介入 |
 |---|---|---|---|
-| R0 | Fast | 基础检查 | 通常无 |
-| R1 | Standard | 定向测试、自审查 | 产品语义明确时无 |
-| R2 | Strict | Spec/Plan、按需 Design、独立 Review、集成/E2E | 关键语义、契约或外部操作 |
-| R3 | Controlled | R2 + 预检、备份、回滚、部署后验证和审计 | 副作用前必须 |
+| R0 | Progress → Fast → Write Back / Next | 基础检查 | 通常无 |
+| R1 | Progress → Standard → Write Back / Next | 定向测试、自审查 | 产品语义明确时无 |
+| R2 | Progress → Strict → Write Back / Next | Spec/Plan、按需 Design、独立 Review、集成/E2E | 关键语义、契约或外部操作 |
+| R3 | Progress → Controlled → Write Back / Next | R2 + 预检、备份、回滚、部署后验证和审计 | 副作用前必须 |
 
 无法判断时上调风险；无法验证时不能降级；紧急只能缩小范围，不能绕过安全流程。
 
@@ -468,9 +484,11 @@ Harness：autogo-harness-init, autogo-harness-evolve
 
 Skill 不重复维护“后续路由”章节。跨 Skill 的主路径、失败回流和旁路能力统一由项目根 `AGENTS.md` 或 `CLAUDE.md` 的“标准运行循环与 Skill 路由”章节承载，避免路由事实散落在 20 份定义中产生漂移。
 
-所有 Skill 都明确：
+所有 Skill 都明确自动状态维护原则；进入项目工作循环的 Lifecycle Skill 还必须：
 
-- 状态与文档由 Agent 自动维护；
+- 从 Progress 读取当前父 Plan、子 Spec 和 Next Action；
+- 退出前回写实际状态、Evidence 和下一动作；
+- 关闭当前 Spec 后继续领取下一 ready Spec；
 - 不要求用户执行 Harness CRUD；
 - Review 默认只读；
 - 同一失败重复时停止机械重试；
@@ -497,12 +515,12 @@ Skill 不重复维护“后续路由”章节。跨 Skill 的主路径、失败�
 
 1. 确认项目、分支、Worktree 和 Diff；
 2. 加载所选 Agent 的受影响治理链；
-3. 读取存在的 Progress/Workgraph 和相关制品，不存在则不强制创建；
-4. 用当前代码、测试和环境对账历史记录；
-5. 修正陈旧状态；
-6. 选择最高优先级未阻塞动作；
-7. 直接继续到完成、阻塞、风险升级或 Human Gate；
-8. 写入最小恢复点。
+3. 读取 Progress、可选 Workgraph 和相关制品；Progress 不存在或损坏时从当前用户目标、Plan/Spec、Git 和 Evidence 重建最小 Objective → Plan → Spec；
+4. 用当前代码、测试和环境对账历史记录并修正陈旧状态；
+5. 从当前父 Plan 领取最高优先级、依赖已满足的一个 ready Spec；
+6. 执行该 Spec 的最小 Skill 路径，只有 Evidence 成立时更新 Checklist；
+7. 关闭当前 Spec 后回写 Progress 并汇总父 Plan，将依赖已满足的 queued Spec 转为 ready；存在下一 ready Spec 时继续；
+8. 直到全部完成、阻塞、风险升级、Human Gate 或用户要求停止才写入最终恢复点并退出。
 
 ---
 
@@ -553,6 +571,7 @@ AutoGo 将以下三个 Python 脚本作为 Go 内置资源，安装到所选 Age
 
 - 根托管区块；
 - 20 个 Skill 和必需章节；
+- 根 Progress 生命周期标记、Plan/Spec 模板父子关系和 Lifecycle Skill 的 Progress 接入点；
 - docs 活跃工作区 README/INDEX；
 - 组件治理文件的父引用；
 - 遗留项目根 Runtime。
@@ -642,9 +661,11 @@ Agent 宣称任务完成前必须：
 2. 受影响测试、静态检查或运行验证通过；
 3. Spec、Design、Plan、代码、文档和运行状态完成对账；
 4. R3 具备回滚/恢复 Evidence；
-5. 必要 Progress、Journal 或可选 Workgraph 与实际状态一致；
-6. 剩余问题、范围外发现和未验证项明确；
-7. 没有通过 Harness 状态替代当前代码和测试事实。
+5. Spec 验收项和 Plan Checklist 逐项由当前 Evidence 支持；
+6. Progress、Journal 或可选 Workgraph 与实际状态一致，Spec → Plan → Objective 已正确汇总；
+7. 已选择下一 ready Spec 继续，或明确记录全部完成、阻塞、Human Gate、风险升级或停止原因；
+8. 剩余问题、范围外发现和未验证项明确；
+9. 没有通过 Harness 状态替代当前代码和测试事实。
 
 ---
 
@@ -703,8 +724,10 @@ Go 单元测试、竞态检查、静态检查、Linux/macOS 交叉构建和文�
 ### 20.7 Agent 原生行为
 
 - `autogo-change-intake` 自动选择制品和状态强度；
-- `autogo-harness-init` 按项目事实懒创建组件规则与工作区；
-- `autogo-work-continue` 不依赖 CLI 状态切换；
+- `autogo-harness-init` 在首次真实工作时创建最小 Objective → Plan → Spec，再按项目事实懒创建组件规则与工作区；
+- `autogo-change-intake`、`autogo-work-continue` 和 Close 流程以 Progress 为入口/出口，自动循环领取 ready Spec；
+- Plan 的 `managed_specs`、Spec 的 `parent_plan`、Plan Checklist 与 Spec AC 可以完整追溯；
+- Implement/TDD/E2E/Deploy 只有 Evidence 成立后才勾选，Close 严格汇总 Spec → Plan → Objective；
 - `autogo-harness-evolve` 默认 Proposal，不能自动削弱治理内核；
 - 用户可以只通过自然语言完成正常项目工作。
 

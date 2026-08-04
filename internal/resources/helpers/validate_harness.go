@@ -37,6 +37,12 @@ EXPECTED_SKILLS = {
     "autogo-tdd", "autogo-change-review", "autogo-e2e-run", "autogo-env-manage", "autogo-deploy", "autogo-change-close",
     "autogo-bug-report", "autogo-session-review", "autogo-harness-init", "autogo-harness-evolve",
 }
+LIFECYCLE_SKILLS = {
+    "autogo-harness-init", "autogo-change-intake", "autogo-work-continue", "autogo-investigate",
+    "autogo-spec-write", "autogo-spec-review", "autogo-solution-design", "autogo-design-review",
+    "autogo-plan-write", "autogo-plan-review", "autogo-change-implement", "autogo-tdd",
+    "autogo-change-review", "autogo-env-manage", "autogo-e2e-run", "autogo-deploy", "autogo-change-close",
+}
 SKILL_NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
 
@@ -79,8 +85,13 @@ def validate(root: Path) -> list[Issue]:
     instructions = root / INSTRUCTIONS_FILE
     if not instructions.exists():
         issues.append(Issue("error", "ROOT_INSTRUCTIONS_MISSING", f"{INSTRUCTIONS_FILE} is missing", INSTRUCTIONS_FILE))
-    elif ROOT_BEGIN not in read(instructions):
-        issues.append(Issue("error", "ROOT_BLOCK_MISSING", "Harness root contract block is missing", INSTRUCTIONS_FILE))
+    else:
+        root_text = read(instructions)
+        if ROOT_BEGIN not in root_text:
+            issues.append(Issue("error", "ROOT_BLOCK_MISSING", "Harness root contract block is missing", INSTRUCTIONS_FILE))
+        for marker in ("Objective → Plan → Spec", "Plan 管理 Spec 的统一生命周期", "读取或初始化 PROGRESS.md"):
+            if marker not in root_text:
+                issues.append(Issue("error", "ROOT_LIFECYCLE", f"Harness root lifecycle marker is missing: {marker}", INSTRUCTIONS_FILE))
 
     version = root / AGENT_DIR / "VERSION"
     if not version.exists():
@@ -106,9 +117,26 @@ def validate(root: Path) -> list[Issue]:
         for section in sorted(REQUIRED_SKILL_SECTIONS):
             if section not in text:
                 issues.append(Issue("error", "SKILL_SECTION", f"missing section: {section}", str(skill_file.relative_to(root))))
+        if skill_name in LIFECYCLE_SKILLS and "Progress" not in text:
+            issues.append(Issue("error", "SKILL_LIFECYCLE", "lifecycle skill does not read or write Progress", str(skill_file.relative_to(root))))
         forbidden = [r"\./harness\s+work", r"\./harness\s+doc", r"\./harness\s+component"]
         if any(re.search(pattern, text) for pattern in forbidden):
             issues.append(Issue("error", "USER_CRUD", "skill references a user-facing Harness CRUD command", str(skill_file.relative_to(root))))
+
+    required_templates = {
+        f"{AGENT_DIR}/templates/project/PROGRESS.md.tmpl": ("- Plan:", "- Spec:", "## Plan / Spec Registry"),
+        f"{AGENT_DIR}/templates/documents/plan.md.tmpl": ("managed_specs:", "Child Spec / Acceptance"),
+        f"{AGENT_DIR}/templates/documents/spec.md.tmpl": ("parent_plan:", "AC-001"),
+    }
+    for relative, markers in required_templates.items():
+        template = root / relative
+        template_text = read(template)
+        if not template.exists():
+            issues.append(Issue("error", "LIFECYCLE_TEMPLATE_MISSING", "required lifecycle template is missing", relative))
+            continue
+        for marker in markers:
+            if marker not in template_text:
+                issues.append(Issue("error", "LIFECYCLE_TEMPLATE", f"lifecycle template marker is missing: {marker}", relative))
 
     docs = root / "docs"
     if docs.exists():
@@ -148,7 +176,8 @@ def validate(root: Path) -> list[Issue]:
     if (root / ".harness" / "runtime" / "harness_cli.py").exists():
         issues.append(Issue("warning", "LEGACY_RUNTIME", "legacy .harness runtime remains", ".harness/runtime/harness_cli.py"))
 
-    # PROGRESS and WORKGRAPH are intentionally optional.
+    # PROGRESS is created by the Agent when the first real work lifecycle starts,
+    # not by installation validation. WORKGRAPH remains optional.
     return issues
 
 

@@ -189,12 +189,14 @@ AutoGo 分别保存：
 Harness 引导 Agent 完成：
 
 ```text
-理解目标和边界
-→ 评估 R0-R3 风险
+读取或初始化 PROGRESS.md
+→ 对账真实状态并建立 Objective → Plan → Spec
+→ 从父 Plan 领取一个 ready Spec
 → 选择最小充分 Skill 路径
-→ 按需创建或更新 Spec、Design、Plan 和 Progress
 → 编码、测试、Review、E2E 和部署准备
-→ 对账、记录 Evidence、关闭任务
+→ 按 Evidence 更新 Spec 验收与 Plan Checklist
+→ 回写 PROGRESS.md
+→ 领取下一 ready Spec，直到完成、阻塞或 Human Gate
 ```
 
 显式调用恢复或演进能力时使用完整名称 `autogo-work-continue` 与 `autogo-harness-evolve`。AutoGo 不生成无前缀别名；用户也可以直接用自然语言表达同样的意图。
@@ -222,18 +224,18 @@ docs/plans/
 任意业务组件的治理文件
 ```
 
-`PROGRESS.md`、`WORKGRAPH.yaml`、docs 子工作区和组件治理文件由 Agent 按实际风险和项目结构创建，不是安装器的预置输出。
+`PROGRESS.md` 在首次真实工作生命周期开始时由 Agent 创建并持续维护；`WORKGRAPH.yaml`、docs 子工作区和组件治理文件仍按实际风险和项目结构创建，都不是安装器的预置输出。
 
 ## 6. 渐进式形式化
 
 | 风险或复杂度 | 默认状态与制品 |
 |---|---|
-| R0 | 不建立任务状态，直接执行和基础验证 |
-| R1 | Agent 原生 Todo、轻量 Plan 或必要 Journal |
-| R2 | 按需创建 Spec、Design、Plan、Review、E2E；只有跨阶段、跨会话或需要全局视图时才维护根 `PROGRESS.md` |
+| R0 | 在 `PROGRESS.md` 维护最小 Plan/Spec 状态；通常不创建独立长篇文档 |
+| R1 | 在 Progress 下维护 Plan/Spec；使用原生 Todo、轻量 Plan 或必要 Journal |
+| R2 | 在 Progress 下维护 Plan/Spec；按需创建正式 Spec、Design、Plan、Review、E2E |
 | R3、多 Agent、多 Worktree | 在 R2 基础上，复杂依赖确有需要时才启用可选 `WORKGRAPH.yaml` |
 
-这些状态由 Agent 根据实际工作维护，不是用户操作界面。
+Plan 是父工作单元，管理子 Spec、依赖、实施 Checklist 和完成汇总。每轮工作从 Progress 读取或领取 Spec，结束前回写实际状态和 Evidence，再继续下一 ready Spec。这些状态由 Agent 根据实际工作维护，不是用户操作界面。
 
 ## 7. 内置 Skills
 
@@ -295,7 +297,7 @@ Harness 资源以结构化 Go 源码维护并编译进 `autogo`。`internal/reso
 
 - `build_index.py`：更新 docs 工作区索引；
 - `resolve_agents.py`：解析受影响路径的治理规则链；
-- `validate_harness.py`：检查最小结构、Skill 契约和遗留 Runtime。
+- `validate_harness.py`：检查最小结构、Progress 生命周期标记、Plan/Spec 模板关系、Skill 契约和遗留 Runtime。
 
 安装和更新不依赖 Python。只有 Agent 实际调用这些辅助脚本时才需要 Python 3；辅助脚本只使用 Python 标准库。Agent 无法运行脚本时，应直接完成等价操作。
 
@@ -325,7 +327,7 @@ Harness 明确禁止：
 
 - 建立独立于原生 Agent 的第二控制面；
 - 要求用户通过 Harness 命令驱动任务生命周期；
-- 强制所有变更创建 Work Item、Spec、Plan 和 Workgraph；
+- 强制所有变更创建完整长篇 Spec、Design、Plan、Review 和 Workgraph；
 - 安装时扫描目录并机械生成组件规则；
 - 让内部辅助代替 Agent 做风险、架构或产品决策；
 - 通过降低 Evidence、Human Gate 或不可逆操作约束来提高表面效率。

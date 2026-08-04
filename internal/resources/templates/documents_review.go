@@ -7,7 +7,10 @@ id: REVIEW-{{ID}}
 kind: review
 title: "{{TITLE}}"
 status: draft
-related_work: null
+target_id: "{{TARGET_ID}}"
+target_revision: "{{TARGET_REVISION}}"
+parent_plan: PLAN-{{PLAN_ID}}
+child_spec: SPEC-{{SPEC_ID}}
 created_at: {{DATE}}
 updated_at: {{DATE}}
 ---
@@ -17,6 +20,8 @@ updated_at: {{DATE}}
 ## Scope
 
 ## Verdict
+
+PASS / PASS_WITH_NOTES / FAIL / BLOCKED
 
 ## Findings
 

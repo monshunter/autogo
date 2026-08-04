@@ -149,6 +149,106 @@ func TestSkillRoutingLivesOnlyInRootContract(t *testing.T) {
 	}
 }
 
+func TestProgressDrivenPlanSpecLifecycleContract(t *testing.T) {
+	assets := make(map[string]string)
+	for _, asset := range Files() {
+		assets[asset.Path] = asset.Content
+	}
+
+	var rootContract string
+	for _, block := range Blocks() {
+		if block.Name == "ROOT-CONTRACT" {
+			rootContract = block.Content
+			break
+		}
+	}
+	if rootContract == "" {
+		t.Fatal("root contract is missing")
+	}
+	for _, required := range []string{
+		"Objective → Plan → Spec",
+		"Plan 管理 Spec 的统一生命周期",
+		"每轮工作固定执行",
+		"U[用户目标] --> PG[读取或初始化 PROGRESS.md]",
+		"当前 Spec 关闭后汇总父 Plan",
+		"文档的 draft/review/approved/superseded 表示制品生命周期",
+		"仍有 ready Spec?",
+	} {
+		if !strings.Contains(rootContract, required) {
+			t.Errorf("root lifecycle contract does not contain %q", required)
+		}
+	}
+	for _, forbidden := range []string{
+		"Objective/Workstream/Change",
+		"仅跨阶段、跨会话或需要全局视图时维护根",
+	} {
+		if strings.Contains(rootContract, forbidden) {
+			t.Errorf("root lifecycle contract retains obsolete rule %q", forbidden)
+		}
+	}
+
+	assertAssetContains := func(path string, required ...string) {
+		t.Helper()
+		content, ok := assets[path]
+		if !ok {
+			t.Fatalf("required lifecycle asset is missing: %q", path)
+		}
+		for _, token := range required {
+			if !strings.Contains(content, token) {
+				t.Errorf("lifecycle asset %q does not contain %q", path, token)
+			}
+		}
+	}
+
+	assertAssetContains(
+		"templates/project/PROGRESS.md.tmpl",
+		"- Objective:", "- Plan:", "- Spec:",
+		"## Objectives, Plans, and Child Specs", "## Plan / Spec Registry", "Plan Artifact", "Spec Artifact",
+	)
+	assertAssetContains(
+		"templates/documents/plan.md.tmpl",
+		"managed_specs:", "## 子 Spec 与依赖", "Child Spec / Acceptance", "## Checklist",
+	)
+	assertAssetContains(
+		"templates/documents/spec.md.tmpl",
+		"parent_plan:", "AC-001", "## 验收 Evidence",
+	)
+	assertAssetContains(
+		"templates/project/WORKGRAPH.yaml.tmpl",
+		"kind: plan", "parent: OBJ-001", "kind: spec", "parent: PLAN-001",
+	)
+	assertAssetContains(
+		"internal/validate_harness.py",
+		"LIFECYCLE_SKILLS", "ROOT_LIFECYCLE", "LIFECYCLE_TEMPLATE", "SKILL_LIFECYCLE",
+	)
+
+	for _, skill := range []string{
+		"autogo-harness-init",
+		"autogo-change-intake",
+		"autogo-work-continue",
+		"autogo-investigate",
+		"autogo-spec-write",
+		"autogo-spec-review",
+		"autogo-solution-design",
+		"autogo-design-review",
+		"autogo-plan-write",
+		"autogo-plan-review",
+		"autogo-change-implement",
+		"autogo-tdd",
+		"autogo-change-review",
+		"autogo-env-manage",
+		"autogo-e2e-run",
+		"autogo-deploy",
+		"autogo-change-close",
+	} {
+		assertAssetContains("skills/"+skill+"/SKILL.md", "Progress")
+	}
+	assertAssetContains("skills/autogo-plan-write/SKILL.md", "managed_specs", "Child Spec / Acceptance ID")
+	assertAssetContains("skills/autogo-change-implement/SKILL.md", "验证成功后才勾选")
+	assertAssetContains("skills/autogo-tdd/SKILL.md", "Red/Green", "才勾选对应 Plan Item/Spec AC")
+	assertAssetContains("skills/autogo-change-close/SKILL.md", "将依赖已满足的 queued Spec 转为 ready")
+}
+
 func TestLegacyManualSkillAliasesAreNotPublished(t *testing.T) {
 	for _, asset := range Files() {
 		for _, alias := range []string{"/continue", "/evo"} {

@@ -19,6 +19,24 @@ items:
     risk: R2
     depends_on: []
     evidence: []
+  PLAN-001:
+    kind: plan
+    title: "{{PLAN_TITLE}}"
+    parent: OBJ-001
+    status: in_progress
+    priority: P0
+    risk: R2
+    depends_on: []
+    evidence: []
+  SPEC-001:
+    kind: spec
+    title: "{{SPEC_TITLE}}"
+    parent: PLAN-001
+    status: ready
+    priority: P0
+    risk: R2
+    depends_on: []
+    evidence: []
 `
 
 var projectWORKGRAPH = model.Asset{

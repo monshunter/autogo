@@ -7,7 +7,7 @@ id: SPEC-{{ID}}
 kind: spec
 title: "{{TITLE}}"
 status: draft
-related_work: null
+parent_plan: PLAN-{{PLAN_ID}}
 created_at: {{DATE}}
 updated_at: {{DATE}}
 ---
@@ -29,6 +29,14 @@ updated_at: {{DATE}}
 ## 约束与兼容性
 
 ## 验收标准
+
+- [ ] AC-001 ...
+
+## 验收 Evidence
+
+| Acceptance | Status | Evidence |
+|---|---|---|
+| AC-001 | pending | - |
 
 ## 假设与开放问题
 `

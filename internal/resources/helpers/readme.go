@@ -8,7 +8,7 @@ var readmeContent = `# Optional deterministic helpers
 
 - \u0060build_index.py\u0060：根据 Markdown Front Matter 更新 docs 工作区 \u0060INDEX.md\u0060；
 - \u0060resolve_agents.py\u0060：列出一个或多个路径应加载的项目指令规则链；
-- \u0060validate_harness.py\u0060：检查最小 Harness 结构、Skill 契约和遗留 v0.1 Runtime。
+- \u0060validate_harness.py\u0060：检查最小 Harness 结构、Progress 生命周期标记、Plan/Spec 模板关系、Skill 契约和遗留 v0.1 Runtime。
 
 Agent 无法运行脚本时，应直接完成等价文件操作。脚本不得负责风险评估、任务拆解、Workflow 路由或完成判断。
 `

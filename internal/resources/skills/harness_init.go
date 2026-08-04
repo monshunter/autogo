@@ -30,25 +30,27 @@ metadata:
 - 项目事实地图和实际命令入口
 - 仅必要的组件 \u0060{{INSTRUCTIONS_FILE}}\u0060
 - 当前阶段真正需要的 docs 工作区 README/INDEX
-- 可选初始 PROGRESS（仅当前工作跨阶段、跨会话或需要全局视图时）
+- 当前真实目标对应的最小 \u0060PROGRESS.md\u0060，包含 Objective、父 Plan 和至少一个子 Spec
 
 ## 副作用与 Human Gate
 可创建项目治理和 docs 文件；不得改业务代码、部署或数据。
 
 ## 执行步骤
-1. 先读项目事实，不扫描后机械生成文件
-2. 从模板提取必要结构，更新根项目指令的项目自有上下文；不要改写安装器托管治理区块
-3. 识别独立语义组件及其特殊约束
-4. 只有存在真实增量规则时才创建局部项目指令
-5. 只有当前任务需要时才创建 docs 工作区
-6. 不创建根 ./harness、Runtime、Work CRUD 或强制 Workgraph
-7. 运行可选 \u0060{{AGENT_DIR}}/internal/validate_harness.py\u0060 检查结构
-8. 记录初始化假设和仍需用户确认的项目语义
+1. 定位项目根后，先为当前真实目标读取或创建最小 \u0060PROGRESS.md\u0060，登记 Objective → Plan → Spec；不预建未来占位任务
+2. 再读项目事实，不扫描后机械生成文件
+3. 从模板提取必要结构，更新根项目指令的项目自有上下文；不要改写安装器托管治理区块
+4. 识别独立语义组件及其特殊约束
+5. 只有存在真实增量规则时才创建局部项目指令
+6. 只有当前任务需要时才创建 docs 工作区
+7. 不创建根 ./harness、Runtime、Work CRUD 或强制 Workgraph
+8. 运行可选 \u0060{{AGENT_DIR}}/internal/validate_harness.py\u0060 检查结构
+9. 记录初始化假设、当前 ready Spec 和仍需用户确认的项目语义
 
 ## 验证与完成
 - 重复执行幂等且不复制父规则
 - 没有大量空目录和占位任务
 - 新建组件规则与真实边界对应
+- 当前工作可从 Progress 恢复并进入唯一 ready Spec
 - 用户无需学习任何 Harness 命令
 
 ## 失败、重试与幂等

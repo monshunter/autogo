@@ -10,6 +10,7 @@ var docsReadmeContent = `# Agent-managed project knowledge
 - 每个子工作区自带 \u0060README.md\u0060 和 \u0060INDEX.md\u0060；
 - 用户通过自然语言提出目标，无需运行文档 CRUD 命令；
 - Agent 根据风险和任务上下文自动创建、更新、索引和归档制品；
+- 父 Plan 管理子 Spec；二者与根 \u0060PROGRESS.md\u0060 保持一致，Checklist 只按 Evidence 更新；
 - 模板由 AutoGo 随所选 Agent Harness 安装，并由 Agent 根据已安装资源索引定位。
 `
 
