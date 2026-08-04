@@ -1,0 +1,54 @@
+---
+name: e2e-run
+description: "运行真实用户或系统端到端场景并收集 Evidence；在跨组件、浏览器交互或核心验收需要时使用。"
+metadata:
+  harness-version: "0.1.1"
+  harness-type: "executor"
+  risk-ceiling: "R3"
+  group: "verification"
+  native-agent-first: "true"
+---
+# e2e-run
+## 目标
+按真实用户或系统场景运行端到端验证，收集 Evidence，并对失败完成调查—修复—重验闭环。
+## 触发条件
+- R2/R3 核心场景、跨组件或浏览器交互
+- 单元/集成测试不足以证明用户价值
+- 部署前后 Smoke/E2E
+
+## 输入与发现
+- 验收场景、目标环境、测试数据和环境入口
+- 相关 Spec、Plan、风险与恢复要求
+
+## 输出与持久制品
+- 场景级 PASS/FAIL/BLOCKED 结果
+- 命令、日志、截图/录像引用和关键观察
+- 失败根因候选、清理结果和下一路由
+
+## 副作用与 Human Gate
+可操作测试环境和浏览器；生产环境或破坏性清理按 R3 门禁。
+
+## 执行步骤
+1. 选择最小但覆盖核心风险的场景
+2. 通过 env-manage 准备隔离环境和测试数据
+3. 确认起始状态，运行场景并记录时间/版本/输入
+4. 验证用户可见结果和后台状态
+5. 失败时保留 Evidence，转 investigate，不盲目重复
+6. 测试结束清理临时资源并更新 Scenario/Index
+
+## 验证与完成
+- 场景可复现且与验收标准对应
+- Evidence 足以区分应用失败和环境失败
+- 未使用伪造截图或仅凭 UI 表象宣称通过
+
+## 失败、重试与幂等
+环境不可信时 BLOCKED；失败转 investigate/implement 后必须重新运行。
+- 重复执行前读取当前文件、Git 和运行状态；不重复创建已存在制品或重复执行已生效副作用。
+- 相同失败再次出现时停止机械重试，回到 `investigate` 或上层设计。
+- 状态和文档由 Agent 自动维护，不要求用户执行 Harness CRUD 命令。
+
+## 后续路由
+- `investigate`
+- `change-implement`
+- `deploy`
+- `change-close`
