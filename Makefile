@@ -1,0 +1,91 @@
+REPO_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
+BINARY := autogo
+DEFAULT_GOBIN := $(shell go env GOBIN)
+BINDIR ?= $(if $(DEFAULT_GOBIN),$(DEFAULT_GOBIN),$(shell go env GOPATH)/bin)
+BUILD_DIR := $(REPO_DIR)/bin
+DIST_DIR := $(REPO_DIR)/dist
+TEMP_DIR := $(REPO_DIR)/temp
+ACCEPTANCE_PATH := PATH="$(BUILD_DIR):$$PATH"
+
+.PHONY: build cross-build install format-check test race vet acceptance manifest-check verify clean-build clean-temp prepare-temp
+
+build:
+	mkdir -p "$(BUILD_DIR)"
+	go build -o "$(BUILD_DIR)/$(BINARY)" ./cmd/autogo
+
+cross-build:
+	mkdir -p "$(DIST_DIR)"
+	GOOS=linux GOARCH=amd64 go build -o "$(DIST_DIR)/autogo-linux-amd64" ./cmd/autogo
+	GOOS=linux GOARCH=arm64 go build -o "$(DIST_DIR)/autogo-linux-arm64" ./cmd/autogo
+	GOOS=darwin GOARCH=amd64 go build -o "$(DIST_DIR)/autogo-darwin-amd64" ./cmd/autogo
+	GOOS=darwin GOARCH=arm64 go build -o "$(DIST_DIR)/autogo-darwin-arm64" ./cmd/autogo
+
+install:
+	mkdir -p "$(BINDIR)"
+	go build -o "$(BINDIR)/$(BINARY)" ./cmd/autogo
+
+format-check:
+	test -z "$$(gofmt -l ./cmd ./internal)"
+
+test:
+	go test ./...
+
+race:
+	go test -race ./...
+
+vet:
+	go vet ./...
+
+prepare-temp:
+	mkdir -p "$(TEMP_DIR)"
+
+acceptance: prepare-temp
+	$(MAKE) install BINDIR="$(BUILD_DIR)"
+	cd "$(TEMP_DIR)" && rm -rf codex-project claude-project coexist-project dry-run-project invalid-project gocache gomodcache tmp
+	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo --version
+	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo --install --target codex-project
+	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i --agent claude-code claude-project
+	cd "$(TEMP_DIR)" && test -f codex-project/AGENTS.md && test -f codex-project/docs/AGENTS.md
+	cd "$(TEMP_DIR)" && test -f claude-project/CLAUDE.md && test -f claude-project/docs/CLAUDE.md
+	cd "$(TEMP_DIR)" && test ! -e codex-project/.claude && test ! -e claude-project/.agents
+	cd "$(TEMP_DIR)" && test -f codex-project/.autogo/manifests/codex.json
+	cd "$(TEMP_DIR)" && test -f claude-project/.autogo/manifests/claude-code.json
+	cd "$(TEMP_DIR)" && test "$$(find codex-project/.agents/skills -type f -name SKILL.md | wc -l | tr -d ' ')" = 20
+	cd "$(TEMP_DIR)" && test "$$(find claude-project/.claude/skills -type f -name SKILL.md | wc -l | tr -d ' ')" = 20
+	cd "$(TEMP_DIR)" && for dir in codex-project/.agents/skills/*; do name="$${dir##*/}"; case "$$name" in autogo-*) ;; *) exit 1 ;; esac; grep -q "^name: $$name$$" "$$dir/SKILL.md"; grep -q "$$name" codex-project/.agents/workflows/SKILL-GRAPH.md; done
+	cd "$(TEMP_DIR)" && for dir in claude-project/.claude/skills/*; do name="$${dir##*/}"; case "$$name" in autogo-*) ;; *) exit 1 ;; esac; grep -q "^name: $$name$$" "$$dir/SKILL.md"; grep -q "$$name" claude-project/.claude/workflows/SKILL-GRAPH.md; done
+	cd "$(TEMP_DIR)" && test -f codex-project/.agents/templates/component/AGENTS.md.tmpl
+	cd "$(TEMP_DIR)" && test -f claude-project/.claude/templates/component/CLAUDE.md.tmpl
+	cd "$(TEMP_DIR)" && test -f codex-project/.agents/workflows/SKILL-GRAPH.md
+	cd "$(TEMP_DIR)" && test -f claude-project/.claude/workflows/SKILL-GRAPH.md
+	cd "$(TEMP_DIR)" && grep -q 'harness-version: "0.2.0"' codex-project/.agents/skills/autogo-change-intake/SKILL.md
+	cd "$(TEMP_DIR)" && grep -q 'harness-version: "0.2.0"' claude-project/.claude/skills/autogo-change-intake/SKILL.md
+	cd "$(TEMP_DIR)" && ! grep -R -F -q '\u0060' codex-project/.agents claude-project/.claude
+	cd "$(TEMP_DIR)" && ! grep -R -q '^## 后续路由$$' codex-project/.agents/skills claude-project/.claude/skills
+	cd "$(TEMP_DIR)" && ! grep -R -E -q '/(continue|evo)([^[:alnum:]_-]|$$)' codex-project/.agents claude-project/.claude
+	cd "$(TEMP_DIR)" && ! grep -R -F -q '.agents/' claude-project/.claude
+	cd "$(TEMP_DIR)" && ! grep -R -F -q '.claude/' codex-project/.agents
+	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i codex-project
+	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i --agent claude-code claude-project
+	cd "$(TEMP_DIR)" && if command -v python3 >/dev/null 2>&1; then python3 codex-project/.agents/internal/validate_harness.py --root codex-project --strict; fi
+	cd "$(TEMP_DIR)" && if command -v python3 >/dev/null 2>&1; then python3 claude-project/.claude/internal/validate_harness.py --root claude-project --strict; fi
+	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i coexist-project
+	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i --agent claude-code coexist-project
+	cd "$(TEMP_DIR)" && test -f coexist-project/.autogo/manifests/codex.json && test -f coexist-project/.autogo/manifests/claude-code.json
+	cd "$(TEMP_DIR)" && test "$$(grep -c 'AGENT-HARNESS:BEGIN DOCS-README' coexist-project/docs/README.md)" = 1
+	cd "$(TEMP_DIR)" && test ! -e dry-run-project
+	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i --dry-run dry-run-project
+	cd "$(TEMP_DIR)" && test ! -e dry-run-project
+	cd "$(TEMP_DIR)" && ! env $(ACCEPTANCE_PATH) autogo -i --agent cursor invalid-project
+
+manifest-check:
+	if command -v shasum >/dev/null 2>&1; then LC_ALL=C shasum -a 256 -c FILE-MANIFEST.sha256; else LC_ALL=C sha256sum -c FILE-MANIFEST.sha256; fi
+
+verify: format-check test race vet cross-build acceptance manifest-check
+	git diff --check
+
+clean-build:
+	rm -rf "$(BUILD_DIR)" "$(DIST_DIR)"
+
+clean-temp: prepare-temp
+	cd "$(TEMP_DIR)" && rm -rf codex-project claude-project coexist-project dry-run-project invalid-project gocache gomodcache tmp

@@ -1,0 +1,280 @@
+package install
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"autogo/internal/agent"
+	"autogo/internal/safefs"
+)
+
+const v011ManifestRelative = ".agents/HARNESS-MANIFEST.json"
+
+type v011Manifest struct {
+	SchemaVersion     int                    `json:"schema_version"`
+	HarnessVersion    string                 `json:"harness_version"`
+	DistributionModel string                 `json:"distribution_model"`
+	ManagedFiles      map[string]string      `json:"managed_files"`
+	ManagedBlocks     map[string]blockRecord `json:"managed_blocks"`
+}
+
+func loadV011Manifest(root string) (v011Manifest, bool, error) {
+	path, err := safefs.Resolve(root, v011ManifestRelative)
+	if err != nil {
+		return v011Manifest{}, false, err
+	}
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return v011Manifest{}, false, nil
+	}
+	if err != nil {
+		return v011Manifest{}, false, err
+	}
+	var value v011Manifest
+	if err := json.Unmarshal(data, &value); err != nil {
+		// A damaged or foreign file in the old location is never claimed.
+		return v011Manifest{}, false, nil
+	}
+	if value.SchemaVersion != 2 || value.HarnessVersion != "0.1.1" || value.DistributionModel != "installer-only-native-agent-first" {
+		return v011Manifest{}, false, nil
+	}
+	allowedFiles, allowedBlocks, err := v011Allowlist()
+	if err != nil {
+		return v011Manifest{}, false, err
+	}
+	for relative, hash := range value.ManagedFiles {
+		if err := safefs.ValidateRelative(relative); err != nil {
+			return v011Manifest{}, false, fmt.Errorf("unsafe v0.1.1 managed file: %w", err)
+		}
+		if _, ok := allowedFiles[relative]; !ok {
+			return v011Manifest{}, false, fmt.Errorf("unrecognized v0.1.1 managed file: %s", relative)
+		}
+		if !validSHA256(hash) {
+			return v011Manifest{}, false, fmt.Errorf("invalid v0.1.1 managed file hash: %s", relative)
+		}
+	}
+	for relative, entry := range value.ManagedBlocks {
+		if err := safefs.ValidateRelative(relative); err != nil {
+			return v011Manifest{}, false, fmt.Errorf("unsafe v0.1.1 managed block: %w", err)
+		}
+		if allowedName, ok := allowedBlocks[relative]; !ok || entry.Name != allowedName {
+			return v011Manifest{}, false, fmt.Errorf("unrecognized v0.1.1 managed block: %s#%s", relative, entry.Name)
+		}
+		if !validSHA256(entry.Hash) {
+			return v011Manifest{}, false, fmt.Errorf("invalid v0.1.1 managed block hash: %s", relative)
+		}
+	}
+	return value, true, nil
+}
+
+func v011Allowlist() (map[string]struct{}, map[string]string, error) {
+	allowedFiles := make(map[string]struct{})
+	codex, err := agent.Resolve("codex")
+	if err != nil {
+		return nil, nil, err
+	}
+	codexFiles, _, err := renderCatalog(codex, "0.1.1")
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, file := range codexFiles {
+		if strings.HasPrefix(file.relative, ".agents/skills/") {
+			continue
+		}
+		allowedFiles[file.relative] = struct{}{}
+	}
+	claude, err := agent.Resolve("claude-code")
+	if err != nil {
+		return nil, nil, err
+	}
+	if _, _, err := renderCatalog(claude, "0.1.1"); err != nil {
+		return nil, nil, err
+	}
+	for _, relative := range legacyUnprefixedSkillPaths(".agents") {
+		allowedFiles[relative] = struct{}{}
+	}
+	for _, relative := range legacyUnprefixedSkillPaths(".claude") {
+		allowedFiles[relative] = struct{}{}
+	}
+	allowedFiles[".claude/skills/continue/SKILL.md"] = struct{}{}
+	allowedFiles[".claude/skills/evo/SKILL.md"] = struct{}{}
+
+	return allowedFiles, map[string]string{
+		"AGENTS.md":      "ROOT-CONTRACT",
+		"docs/AGENTS.md": "DOCS-CONTRACT",
+		"docs/README.md": "DOCS-README",
+		"CLAUDE.md":      "CLAUDE-BRIDGE",
+	}, nil
+}
+
+func previousFromV011(value v011Manifest, adapter agent.Adapter, autogoVersion string) manifest {
+	previous := newManifest(adapter.Name, autogoVersion)
+	prefix := adapter.AgentDir + "/"
+	for relative, hash := range value.ManagedFiles {
+		if strings.HasPrefix(relative, prefix) {
+			previous.ManagedFiles[relative] = hash
+		}
+	}
+	for relative, entry := range value.ManagedBlocks {
+		if relative == "docs/README.md" || (entry.Name == "ROOT-CONTRACT" && relative == adapter.InstructionsFile) || (entry.Name == "DOCS-CONTRACT" && relative == filepath.ToSlash(filepath.Join("docs", adapter.InstructionsFile))) {
+			previous.ManagedBlocks[relative] = entry
+		}
+	}
+	return previous
+}
+
+func migrateV011ClaudeBridge(root string, value v011Manifest, adapter agent.Adapter, stamp string, dryRun bool, tx *transaction, report *Report) error {
+	if adapter.Name != "claude-code" {
+		return nil
+	}
+	entry, ok := value.ManagedBlocks["CLAUDE.md"]
+	if !ok || entry.Name != "CLAUDE-BRIDGE" {
+		return nil
+	}
+	path, err := safefs.Resolve(root, "CLAUDE.md")
+	if err != nil {
+		return err
+	}
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	updated, body, found, err := removeBlock(string(data), entry.Name)
+	if err != nil || !found {
+		return err
+	}
+	if hashBytes([]byte(strings.TrimSpace(body))) != entry.Hash {
+		report.LocalModified = append(report.LocalModified, "CLAUDE.md#CLAUDE-BRIDGE")
+		return nil
+	}
+	if err := backupFile(root, "CLAUDE.md", adapter.Name, stamp, dryRun, tx, report); err != nil {
+		return err
+	}
+	if !dryRun {
+		// v0.1.1 did not record whether it created CLAUDE.md or inserted a
+		// bridge into a project-owned empty file. Preserve the inode
+		// conservatively; the new per-agent manifest records provenance.
+		mode := fs.FileMode(0o644)
+		if info, err := os.Stat(path); err == nil {
+			mode = info.Mode().Perm()
+		}
+		if err := tx.write("CLAUDE.md", []byte(updated), mode); err != nil {
+			return err
+		}
+	}
+	report.RemovedObsolete = append(report.RemovedObsolete, "CLAUDE.md#CLAUDE-BRIDGE")
+	return nil
+}
+
+func removeV011ManifestIfFullyMigrated(root string, value v011Manifest, adapter agent.Adapter, autogoVersion, stamp string, dryRun bool, tx *transaction, report *Report) error {
+	pending, err := v011MigrationPending(root, value, autogoVersion)
+	if err != nil {
+		return err
+	}
+	if pending {
+		return nil
+	}
+	path, err := safefs.Resolve(root, v011ManifestRelative)
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	if err := backupFile(root, v011ManifestRelative, adapter.Name, stamp, dryRun, tx, report); err != nil {
+		return err
+	}
+	if !dryRun {
+		if err := tx.remove(v011ManifestRelative); err != nil {
+			return err
+		}
+	}
+	report.RemovedObsolete = append(report.RemovedObsolete, v011ManifestRelative)
+	return nil
+}
+
+func v011MigrationPending(root string, value v011Manifest, autogoVersion string) (bool, error) {
+	currentFiles := make(map[string]string)
+	currentBlocks := make(map[string]string)
+	for _, agentName := range agent.Names() {
+		adapter, err := agent.Resolve(agentName)
+		if err != nil {
+			return false, err
+		}
+		files, blocks, err := renderCatalog(adapter, autogoVersion)
+		if err != nil {
+			return false, err
+		}
+		for _, file := range files {
+			currentFiles[file.relative] = hashBytes(file.data)
+		}
+		for _, block := range blocks {
+			currentBlocks[block.relative+"#"+block.name] = block.hash
+		}
+	}
+
+	for relative, legacyHash := range value.ManagedFiles {
+		path, err := safefs.Resolve(root, relative)
+		if err != nil {
+			return false, err
+		}
+		currentHash, err := hashFile(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		if candidateHash, ok := currentFiles[relative]; ok && currentHash == candidateHash {
+			continue
+		}
+		if currentHash == legacyHash {
+			return true, nil
+		}
+	}
+
+	for relative, entry := range value.ManagedBlocks {
+		path, err := safefs.Resolve(root, relative)
+		if err != nil {
+			return false, err
+		}
+		data, err := os.ReadFile(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		match, found, err := extractBlock(string(data), entry.Name, markerPrefix)
+		if err != nil {
+			return false, err
+		}
+		if !found {
+			match, found, err = extractBlock(string(data), entry.Name, legacyMarkerPrefix)
+			if err != nil {
+				return false, err
+			}
+		}
+		if !found {
+			continue
+		}
+		currentHash := hashBytes([]byte(strings.TrimSpace(match.Body)))
+		if candidateHash, ok := currentBlocks[relative+"#"+entry.Name]; ok && currentHash == candidateHash {
+			continue
+		}
+		if currentHash == entry.Hash {
+			return true, nil
+		}
+	}
+	return false, nil
+}

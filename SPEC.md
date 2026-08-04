@@ -1,20 +1,20 @@
 ---
 id: SPEC-HARNESS-001
 kind: spec
-title: Personal Agent Harness v0.1.1
+title: AutoGo v0.2.0 与 Personal Agent Harness
 status: approved
-version: 0.1.1
+version: 0.2.0
 created_at: 2026-08-04
 updated_at: 2026-08-04
 ---
 
-# Personal Agent Harness v0.1.1 Specification
+# AutoGo v0.2.0 与 Personal Agent Harness 规范
 
 ## 1. 文档目的
 
-本文定义 Personal Agent Harness v0.1.1 的目标、边界、运行模型、安装结构、治理树、风险工作流、Skill 契约、渐进式项目状态、docs 孪生工作域、`/continue`、`/evo`、内部辅助、升级迁移和验收标准。
+本文定义 AutoGo v0.2.0 的命令行合同、Agent 适配、安装生命周期、内置资源结构、迁移与验收标准，同时保留 Personal Agent Harness 的治理树、风险工作流、Skill 契约、渐进式项目状态和 docs 孪生工作域。
 
-v0.1.1 是 v0.1 系列的纠偏版本。它保留 v0.1.0 中有价值的工程原则、风险模型、Skill 和文档思想，同时移除项目内 CLI、强制 Workgraph 和人工 CRUD 运行方式。
+v0.1.1 已经移除项目内 CLI、强制 Workgraph 和人工 CRUD 运行方式。v0.2.0 在此基础上把 Python 发行安装器改为可全局调用的 Go CLI，并把 Codex 与 Claude Code 作为同一套 Harness 的安装参数。
 
 核心定位：
 
@@ -28,7 +28,7 @@ v0.1.1 是 v0.1 系列的纠偏版本。它保留 v0.1.0 中有价值的工程�
 
 ## 2. 背景与 v0.1.0 问题
 
-v0.1.0 建立了根与组件 `AGENTS.md`、R0–R3 风险模型、20 个 Skill、Spec/Design/Plan 分层、docs 工作域、项目进度和确定性校验，方向总体正确。
+v0.1.0 建立了根与组件 `AGENTS.md`、R0-R3 风险模型、20 个 Skill、Spec/Design/Plan 分层、docs 工作域、项目进度和确定性校验，方向总体正确。
 
 但其运行时实现出现了架构偏差：
 
@@ -57,7 +57,7 @@ Harness CLI 编排与状态循环
 6. 安装阶段创建大量空目录和状态文件；
 7. Harness 从增强 Agent 变成约束和接管 Agent。
 
-v0.1.1 的首要任务是移除该第二控制面。
+v0.1.1 已完成第二控制面的移除。v0.2.0 不改变这一运行模型，只替换安装和分发方式。
 
 ---
 
@@ -65,16 +65,19 @@ v0.1.1 的首要任务是移除该第二控制面。
 
 ### 3.1 核心目标
 
-1. Codex、Claude Code 等原生 Agent 是唯一运行控制面；
-2. 用户只通过自然语言和必要的 `/continue`、`/evo` 表达意图；
-3. Agent 根据上下文和 R0–R3 风险自主选择 Skill、制品和验证强度；
-4. Work、Doc、Progress、Component AGENTS 由 Agent 自动创建和更新；
-5. 安装器只负责一次性安装、更新、迁移和卸载；
+1. Codex 与 Claude Code 是当前支持的原生 Agent，也是项目工作的唯一运行控制面；
+2. 用户通过自然语言或显式调用 `autogo-work-continue`、`autogo-harness-evolve` 表达意图；
+3. Agent 根据上下文和 R0-R3 风险自主选择 Skill、制品和验证强度；
+4. Work、Doc、Progress 和组件治理文件由 Agent 自动创建和更新；
+5. `autogo` 只负责 Harness 的安装、更新和迁移；
 6. 目标项目不安装用户可见 Harness Runtime 或 CRUD CLI；
 7. 低风险工作保持轻量，复杂工作才逐渐引入 Spec、Design、Plan、Progress 和可选 Workgraph；
-8. 保留 AGENTS 树、Skill Graph、风险工作流、Evidence 和受控演进；
+8. 保留分层治理树、Skill Graph、风险工作流、Evidence 和受控演进；
 9. 确定性工具只处理机械问题，不能拥有策略和编排权；
-10. 体系可安全安装到已有项目，保留用户内容和本地修改。
+10. 体系可安全安装到已有项目，保留用户内容和本地修改；
+11. 默认安装 Codex 适配，用户可显式选择 Claude Code，同一项目允许二者共存；
+12. Harness 资源以结构化 Go 源码编译进单个二进制，运行时不依赖源码仓库；
+13. 支持 macOS 和 Linux，不维护 Windows 安装路径。
 
 ### 3.2 质量目标
 
@@ -83,30 +86,37 @@ v0.1.1 的首要任务是移除该第二控制面。
 - **完备性**：复杂任务能从目标追溯到实现和 Evidence；
 - **简洁性**：不因模板存在而创建无价值制品；
 - **可验证性**：完成结论可复核；
-- **可逆性**：安装、升级和高风险工作都有恢复路径；
-- **可移植性**：发行安装器只依赖 Python 标准库；
+- **可逆性**：安装、升级和高风险工作都有备份或恢复路径；
+- **可移植性**：`autogo` 使用 Go 标准库，安装和更新不依赖 Python；
+- **独立性**：二进制离开源码仓库后仍能完成完整安装；
+- **可维护性**：一个 Skill、模板或其他资源对应一个 Go 文件，通用内容与 Agent 路径映射分开维护；
 - **可演进性**：Harness 可受控优化，但不能削弱自我保护内核。
 
 ---
 
 ## 4. 非目标
 
-v0.1.1 不负责：
+v0.2.0 不负责：
 
-1. 替代 Codex、Claude Code 或其他 Agent 的推理、计划、工具调用和上下文管理；
+1. 替代 Codex 或 Claude Code 的推理、计划、工具调用和上下文管理；
 2. 提供项目根 `./harness` Runtime；
 3. 提供用户 Work、Doc、Component、Progress CRUD；
 4. 强制所有任务使用 `WORKGRAPH.yaml`；
 5. 替代 Git、CI、测试框架、Issue Tracker 或项目管理平台；
-6. 为每个目录创建 `AGENTS.md`；
+6. 为每个目录创建治理文件；
 7. 在安装阶段理解业务架构或生成项目任务；
 8. 自动执行生产、数据删除、Secret、权限等高风险副作用；
 9. 绑定特定语言、框架、数据库或部署平台；
-10. 假定所有 Agent 客户端都支持相同的 Slash Command 注册协议。
+10. 假定所有 Agent 客户端都支持相同的 Slash Command 注册协议；
+11. 支持 Codex 与 Claude Code 之外的 Agent；
+12. 支持 Windows，或提供 PowerShell 安装脚本；
+13. 自动修改用户的 `PATH` 或 Shell 配置。
 
 ---
 
 ## 5. 核心运行架构
+
+`autogo` 位于项目运行循环之外。它把内置资源写入目标项目并维护安装元数据，完成后退出，不参与后续任务决策。
 
 ```text
 ┌────────────────────────────────────────────┐
@@ -115,12 +125,12 @@ v0.1.1 不负责：
 └───────────────────┬────────────────────────┘
                     ▼
 ┌────────────────────────────────────────────┐
-│ Native Agent: Codex / Claude Code / ...    │
+│ Native Agent: Codex / Claude Code          │
 │ 理解、风险评估、拆解、编排、工具调用       │
 └───────────────────┬────────────────────────┘
                     ▼
 ┌────────────────────────────────────────────┐
-│ AGENTS.md + Skills                         │
+│ Agent Governance File + Skills             │
 │ 原则、作用域、流程、Human Gate、Done       │
 └───────────────────┬────────────────────────┘
                     ▼
@@ -135,9 +145,10 @@ v0.1.1 不负责：
 ```text
 Human             = Intent Provider + Human Gate
 Native Agent       = Control Plane
-AGENTS / Skills    = Governance + Workflow Contract
+Governance / Skills = Governance + Workflow Contract
 Project Tools      = Execution Plane
 Internal Helpers   = Optional Mechanical Assistance
+AutoGo             = Install Lifecycle Only
 ```
 
 内部辅助不得反向变成任务调度器或项目状态机。
@@ -168,78 +179,145 @@ Harness 增强原生 Agent，不复制其控制循环。Agent 决定做什么、
 
 ### 6.6 真实性、最小充分、系统论、生态优先、可验证/可逆/可审计
 
-详细可执行规则由根 `AGENTS.md` 托管区块定义。
+详细可执行规则由所选 Agent 的根治理文件托管区块定义。Codex 使用 `AGENTS.md`，Claude Code 使用 `CLAUDE.md`。
 
 ---
 
 ## 7. 安装模型
 
-### 7.1 唯一人类工具
+### 7.1 AutoGo 自身安装
 
-发行包包含一个项目外部安装器：
+源码构建使用 `go.mod` 声明的 Go 版本。`autogo` 只依赖 Go 标准库。
 
 ```bash
-./install.sh /path/to/project
+make install
 ```
 
-Windows 使用：
+默认安装目录优先取非空的 `go env GOBIN`，否则使用 `$(go env GOPATH)/bin`。可以通过 `BINDIR` 覆盖：
 
-```powershell
-.\install.ps1 -Target C:\path\to\project
+```bash
+make install BINDIR=/usr/local/bin
 ```
 
-该工具只负责：
+`make install` 只写入可执行文件，不修改 `PATH` 或 Shell 配置。安装完成后，用户可以在任意目录调用 `autogo`，前提是 `BINDIR` 已位于 `PATH` 中。
 
-1. 安全插入根和 docs 治理区块；
-2. 安装 Skills、工作流说明、模板和可选辅助；
-3. 写入安装版本和 Manifest；
-4. 在升级时保护本地修改并输出冲突候选；
-5. 迁移可安全识别的 v0.1.0 控制面；
-6. 通过发行包中的 `uninstall.sh` / `uninstall.ps1` 卸载未修改的 Harness 管理文件。
+支持平台为 macOS 和 Linux。项目不提供 Windows 二进制合同、PowerShell 脚本或 Windows 验收。
 
-### 7.2 安装器禁止承担
+### 7.2 CLI 合同
+
+安装使用动作选项，不使用子命令：
+
+```text
+autogo -i|--install [target]
+```
+
+- `target` 可省略，默认使用当前工作目录；
+- `-i` 与 `--install` 等价；
+- 除帮助和版本查询外，每次调用必须明确指定安装动作；
+- `-t|--target DIR` 与位置参数等价，二者不能同时出现。
+
+Agent 通过以下参数选择：
+
+```text
+-a, --agent codex|claude-code
+```
+
+默认值为 `codex`。目前只接受 `codex` 和 `claude-code`，未知值必须报错并以非零状态退出。
+
+安装和更新支持 `--dry-run`、`--force` 与 `--no-migrate-legacy`。
+
+### 7.3 AutoGo 负责的工作
+
+1. 根据 Agent 适配器选择目标路径和治理文件名；
+2. 安全插入根和 docs 治理区块；
+3. 安装 20 个完整 Skill、工作流说明、模板和可选辅助；
+4. 写入安装版本和 Agent 独立 Manifest；
+5. 在升级时保护本地修改并输出冲突候选；
+6. 迁移可安全识别的旧 Harness 控制面；
+
+### 7.4 AutoGo 禁止承担
 
 - 项目分析和架构判断；
 - 风险评估；
 - 创建任务、Spec、Plan 或 Progress；
-- 扫描目录并机械创建组件 `AGENTS.md`；
+- 扫描目录并机械创建组件治理文件；
 - 安装长期 Runtime；
 - 管理 Git、部署或环境；
-- 要求用户在日常工作中继续调用安装器。
+- 要求用户通过 AutoGo 管理日常任务状态。
+
+`autogo` 是安装生命周期 CLI，不是项目任务控制面。目标项目中不会复制该可执行文件。
 
 ---
 
 ## 8. 安装后的最小目录
+
+### 8.1 Codex
+
+未指定 Agent 时安装 Codex：
 
 ```text
 project/
 ├── AGENTS.md
 ├── .agents/
 │   ├── VERSION
-│   ├── HARNESS-MANIFEST.json
 │   ├── README.md
 │   ├── INDEX.md
-│   ├── skills/
+│   ├── skills/autogo-<name>/SKILL.md
 │   ├── workflows/
 │   ├── templates/
 │   └── internal/
-├── CLAUDE.md
-├── .claude/skills/<name>/SKILL.md   # 20 个适配包装 + continue/evo 别名
+├── .autogo/
+│   └── manifests/codex.json
 └── docs/
     ├── AGENTS.md
     └── README.md
 ```
 
+### 8.2 Claude Code
+
+显式指定 `--agent claude-code` 时安装：
+
+```text
+project/
+├── CLAUDE.md
+├── .claude/
+│   ├── VERSION
+│   ├── README.md
+│   ├── INDEX.md
+│   ├── skills/autogo-<name>/SKILL.md
+│   ├── workflows/
+│   ├── templates/
+│   └── internal/
+├── .autogo/
+│   └── manifests/claude-code.json
+└── docs/
+    ├── CLAUDE.md
+    └── README.md
+```
+
+### 8.3 单一内容源与 Agent 适配器
+
+- 20 个 Skill 的正文、模板、工作流和治理内容只有一套通用资源；
+- Codex 适配器只定义 `.agents/`、`AGENTS.md` 及其相对路径；
+- Claude Code 适配器只定义 `.claude/`、`CLAUDE.md` 及其相对路径；
+- 两种安装都直接物化完整 Skill，不安装包装文件，不创建 `continue` 或 `evo` 别名；所有 Skill 的名称和父目录统一使用 `autogo-` 前缀；
+- Skill 命名遵循 [Agent Skills 规范](https://agentskills.io/specification)：只使用小写字母、数字和连字符，frontmatter `name` 必须等于直接父目录名，因此不采用 `autogo/<group>/<name>`；
+- 资源内容中的治理文件名、Skill 根和辅助路径由适配器渲染，不能硬编码为另一种 Agent 的路径。
+
+### 8.4 同项目共存
+
+同一项目可以同时安装 Codex 与 Claude Code。每个 Agent 有独立 Manifest：
+
+```text
+.autogo/manifests/codex.json
+.autogo/manifests/claude-code.json
+```
+
+安装或更新一个 Agent 时，不得认领或覆盖另一个 Agent 的专属管理文件。共享的 `docs/README.md` 使用可独立更新的托管区块，两个治理文件可以同时存在。
+
 Manifest 是安装生命周期元数据，不是项目工作状态，也不参与 Skill 路由。
 
-### 8.1 Agent 客户端兼容层
-
-- `.agents/skills/<name>/SKILL.md` 是唯一规范 Skill 源；每个 Skill Front Matter 包含简洁的 `name` 和 `description`。
-- `.claude/skills/<name>/SKILL.md` 是轻量适配包装，通过 `${CLAUDE_PROJECT_DIR}` 读取对应规范 Skill，不复制工作流正文；`continue` 与 `evo` 仅是指向规范 Skill 的手动命令别名。
-- `CLAUDE.md` 只包含读取根与局部 `AGENTS.md` 的兼容桥。
-- 适配层不包含任务状态、编排逻辑或 Runtime，因此不形成第二控制面。
-
-Fresh Install 不创建：
+首次安装不创建：
 
 ```text
 harness / harness.cmd
@@ -247,25 +325,25 @@ harness / harness.cmd
 PROGRESS.md
 WORKGRAPH.yaml
 docs/specs/、docs/plans/ 等工作区
-任何组件 AGENTS.md
+任何业务组件治理文件
 ```
 
 ---
 
-## 9. AGENTS 治理树
+## 9. Agent 治理树
 
-规则链：
+Codex 的治理文件名是 `AGENTS.md`，Claude Code 的治理文件名是 `CLAUDE.md`。二者使用相同的层级规则：
 
 ```text
-个人全局 AGENTS
-→ 项目根 AGENTS.md
-→ 父组件 AGENTS.md
-→ 当前组件 AGENTS.md
+个人全局治理
+→ 项目根治理文件
+→ 父组件治理文件
+→ 当前组件治理文件
 ```
 
-安装后的 `harness-init` 可以参考 `.agents/templates/project/AGENTS.project-context.md.tmpl`，在根 `AGENTS.md` 的 Harness 托管区块之外维护项目自有事实；安装器不推断或填写这些内容。
+安装后的 `autogo-harness-init` 可以参考所选 Agent 模板目录中的 project context 模板，在根治理文件的 Harness 托管区块之外维护项目自有事实。AutoGo 不推断或填写这些内容。
 
-局部 `AGENTS.md` 只在语义组件存在真实特殊约束时创建。判断条件：
+局部治理文件只在语义组件存在真实特殊约束时创建。判断条件：
 
 - 独立职责或领域不变量；
 - 独立构建、测试或部署边界；
@@ -276,7 +354,7 @@ docs/specs/、docs/plans/ 等工作区
 
 局部规则只写增量，可以加强父规则，不能削弱真实性、风险、Human Gate、Evidence、不可逆操作和 Harness 演进审批。
 
-跨组件任务由 Agent 加载所有受影响路径的规则链。可选 `resolve_agents.py` 只帮助机械解析，不决定影响范围。
+跨组件任务由 Agent 加载所有受影响路径的规则链。可选 `resolve_agents.py` 根据已安装的 Agent 类型解析对应治理文件名，只帮助机械查找，不决定影响范围。
 
 ---
 
@@ -304,7 +382,7 @@ README.md  = 稳定使用说明
 INDEX.md   = 动态制品索引
 ```
 
-安装器不创建上述空目录。Agent 可以直接维护索引，也可调用 `build_index.py`。用户不执行文档命令。
+AutoGo 不创建上述空目录。Agent 可以直接维护索引，也可调用所选 Agent `internal/` 目录中的 `build_index.py`。用户不执行文档命令。
 
 ---
 
@@ -336,7 +414,7 @@ Objective
 
 即使使用 Workgraph：
 
-- 仍由原生 Agent维护；
+- 仍由原生 Agent 维护；
 - 不要求用户 CRUD；
 - 不取代 Git、测试和运行事实；
 - 可在复杂度下降后简化或归档；
@@ -344,7 +422,7 @@ Objective
 
 ---
 
-## 12. R0–R3 风险工作流
+## 12. R0-R3 风险工作流
 
 风险取最高维度：影响范围、可逆性、数据与状态、外部副作用、公共契约、安全权限、持续成本、不确定性、验证能力。
 
@@ -361,18 +439,18 @@ Objective
 
 ## 13. Skill 体系
 
-v0.1.1 提供 20 个 Skill：
+v0.2.0 提供 20 个 Skill：
 
 ```text
-入口与恢复：change-intake, work-continue, investigate
-规范：spec-write, spec-review
-设计：solution-design, design-review
-计划：plan-write, plan-review
-实现：change-implement, tdd
-验证：change-review, e2e-run
-环境与部署：env-manage, deploy
-闭环与知识：change-close, bug-report, session-review
-Harness：harness-init, harness-evolve
+入口与恢复：autogo-change-intake, autogo-work-continue, autogo-investigate
+规范：autogo-spec-write, autogo-spec-review
+设计：autogo-solution-design, autogo-design-review
+计划：autogo-plan-write, autogo-plan-review
+实现：autogo-change-implement, autogo-tdd
+验证：autogo-change-review, autogo-e2e-run
+环境与部署：autogo-env-manage, autogo-deploy
+闭环与知识：autogo-change-close, autogo-bug-report, autogo-session-review
+Harness：autogo-harness-init, autogo-harness-evolve
 ```
 
 统一契约包含：
@@ -386,8 +464,9 @@ Harness：harness-init, harness-evolve
 执行步骤
 验证与完成
 失败、重试与幂等
-后续路由
 ```
+
+Skill 不重复维护“后续路由”章节。跨 Skill 的主路径、失败回流和旁路能力统一由 `workflows/SKILL-GRAPH.md` 承载，避免路由事实散落在 20 份定义中产生漂移。
 
 所有 Skill 都明确：
 
@@ -395,13 +474,15 @@ Harness：harness-init, harness-evolve
 - 不要求用户执行 Harness CRUD；
 - Review 默认只读；
 - 同一失败重复时停止机械重试；
-- 范围或风险变化时返回 `change-intake`。
+- 范围或风险变化时返回 `autogo-change-intake`。
+
+每个 Agent 都直接获得这 20 个完整 Skill。Go 源码中的通用 Skill 是唯一正文事实源，Skill Graph 是跨 Skill 路由的唯一图谱事实源；Agent 适配器只改变安装路径和需要渲染的治理文件名。
 
 ---
 
-## 14. `/continue`
+## 14. 恢复工作
 
-`/continue` 是 `work-continue` 的自然语言别名，不是 Shell 命令。
+恢复现场时使用自然语言或显式调用 `autogo-work-continue`。AutoGo 不安装 `continue` 别名 Skill，也不依赖客户端私有的斜杠命令映射。
 
 恢复优先级：
 
@@ -415,7 +496,7 @@ Harness：harness-init, harness-evolve
 流程：
 
 1. 确认项目、分支、Worktree 和 Diff；
-2. 加载受影响 AGENTS 链；
+2. 加载所选 Agent 的受影响治理链；
 3. 读取存在的 Progress/Workgraph 和相关制品，不存在则不强制创建；
 4. 用当前代码、测试和环境对账历史记录；
 5. 修正陈旧状态；
@@ -425,9 +506,9 @@ Harness：harness-init, harness-evolve
 
 ---
 
-## 15. `/evo`
+## 15. Harness 演进
 
-`/evo` 是 `harness-evolve` 的自然语言别名。默认 Proposal 模式：
+演进 Harness 时使用自然语言或显式调用 `autogo-harness-evolve`。AutoGo 不安装 `evo` 别名 Skill。`autogo-harness-evolve` 默认使用 Proposal 模式：
 
 ```text
 Observation
@@ -444,7 +525,7 @@ Observation
 不可自动削弱的自我保护内核：
 
 - 真实性与证据；
-- R0–R3 风险模型；
+- R0-R3 风险模型；
 - Human Gate；
 - 不可逆操作规则；
 - Harness 演进审批本身；
@@ -456,7 +537,7 @@ Observation
 
 ## 16. 可选内部辅助
 
-安装以下标准库脚本：
+AutoGo 将以下三个 Python 脚本作为 Go 内置资源，安装到所选 Agent 的 `internal/` 目录：
 
 ### 16.1 `build_index.py`
 
@@ -464,7 +545,7 @@ Observation
 
 ### 16.2 `resolve_agents.py`
 
-根据一个或多个受影响路径列出应加载的 AGENTS 文件。影响范围仍由 Agent 判断。
+根据一个或多个受影响路径和当前 Agent 适配器，列出应加载的治理文件。影响范围仍由 Agent 判断。
 
 ### 16.3 `validate_harness.py`
 
@@ -473,12 +554,28 @@ Observation
 - 根托管区块；
 - 20 个 Skill 和必需章节；
 - docs 活跃工作区 README/INDEX；
-- 组件 AGENTS 父引用；
+- 组件治理文件的父引用；
 - 遗留项目根 Runtime。
 
 它不创建任务、不修改业务状态、不判定风险和完成。
 
-内部脚本均是优化项，而非正常工作的强依赖。
+这些脚本只使用 Python 标准库。安装和更新 Harness 不依赖 Python；只有实际调用辅助脚本时才需要 Python 3。内部脚本是优化项，不是正常工作的强依赖。
+
+### 16.4 Go 内置资源组织
+
+Harness 发行资源必须编译进 `autogo`，源码树不保留供安装器运行时读取的 `payload/`。源码按资源种类分包，并满足：
+
+- 一个 Skill 对应一个 Go 文件；
+- 一个模板对应一个 Go 文件；
+- `internal/resources/` 使用 `skills/`、`templates/`、`blocks/`、`workflows/`、`helpers/` 和 `guides/` 子包组织，不在顶层平铺资源正文；
+- 共享资源类型由独立 model 包提供，顶层 catalog 只聚合各范畴资源；
+- 每个资源正文使用一个完整 raw string 变量保存，不使用逐行字符串拼接；Markdown 反引号由共享层统一还原；
+- 每个治理区块、工作流、README、INDEX、VERSION 和辅助脚本各自对应清晰的 Go 文件；
+- 每个文件只声明资源内容和稳定标识，统一资源注册表负责枚举与完整性检查；
+- Agent 适配器只保存目标根目录、治理文件名和路径渲染规则，不复制通用正文；
+- 版本与所有安装候选内容在构建时进入二进制。
+
+二进制在项目根目录正常构建后，必须能从 `temp/` 作为当前工作目录独立完成安装和重复更新。运行路径不得读取旧 `payload/`、`VERSION` 或任何构建源码文件；不得为了证明这一点而把源码或 Go 编译环境复制到 `temp/`。
 
 ---
 
@@ -486,34 +583,44 @@ Observation
 
 ### 17.1 托管区块
 
-根 `AGENTS.md`、`docs/AGENTS.md` 和 `docs/README.md` 使用明确标记。安装器只更新标记内部内容，保留外部项目内容。
+根治理文件、docs 治理文件和 `docs/README.md` 使用明确标记。Codex 与 Claude Code 的标记必须能够共存。AutoGo 只更新所选 Agent 的托管区块，保留外部项目内容和另一种 Agent 的区块。
 
 ### 17.2 管理文件
 
-`.agents/` 管理文件使用 SHA-256 Manifest：
+所选 Agent 目录中的管理文件使用 SHA-256 Manifest：
 
 - 当前文件等于上次安装版本：安全升级；
 - 当前文件与候选相同：不变；
 - 当前文件有本地修改：默认保留；
-- 同时存在上游变化：候选写入 `.agents/.install-conflicts/`；
+- 同时存在上游变化：候选写入 `.autogo/conflicts/`；
 - `--force` 时先备份再替换。
+
+备份写入 `.autogo/backups/`。备份和冲突路径按 Agent 与安装批次隔离，不能因同一秒内安装两种 Agent 而相互覆盖。
 
 ### 17.3 Manifest 边界
 
-`HARNESS-MANIFEST.json` 只用于：安装、更新、冲突保护和卸载。它不是 Workgraph、Progress、Agent Memory 或项目控制状态。
+Manifest 位于 `.autogo/manifests/<agent>.json`，其中 `<agent>` 是 `codex` 或 `claude-code`。Manifest 至少记录 Harness 版本、Agent 类型、管理文件哈希和托管区块哈希，只用于安装、更新、迁移和冲突保护。它不是 Workgraph、Progress、Agent Memory 或项目控制状态。
+
+读取 Manifest 时必须按所选 Agent 的当前资源目录和显式历史 tombstone 校验路径、区块名与 SHA-256 格式，不能仅凭“位于项目根内”就取得删除权。资源改名或移除时，历史路径至少保留一个兼容窗口，安装器先备份再清理旧文件或区块。
 
 ---
 
-## 18. v0.1.0 迁移
+## 18. 旧版本迁移
 
-新版安装器默认尝试移除可安全识别的旧控制面：
+AutoGo 安装时默认尝试迁移可安全识别的旧 Harness 管理文件和控制面：
 
 - 项目根 `harness`、`harness.cmd`；
 - `.harness/runtime/`；
 - `.harness/config.yaml` 和旧安装 Manifest；
 - 不再使用的 YAML Workflow 与 Runtime Schema。
 
-删除前备份，只有旧 Manifest 哈希匹配或文件具有明确 v0.1 Runtime 签名时才自动处理。
+修改或删除前必须备份。只有旧 Manifest 哈希匹配、托管区块标记匹配，或文件具有明确的旧 Runtime 签名时才自动处理。`--no-migrate-legacy` 完全跳过该步骤。
+
+旧版 `.agents/HARNESS-MANIFEST.json` 按 Agent 分步迁移：Codex 只接管 `.agents/` 投影，Claude Code 只接管 `.claude/` 包装投影。删除旧共享 Manifest 前，安装器必须逐项证明其中不再存在哈希仍等于旧值的文件或托管区块；当前候选已落盘、旧项已删除，或内容已变为项目本地修改，才算该项不再待迁移。仅由 `--no-migrate-legacy` 生成新的 Agent Manifest 不代表旧投影已经迁移。旧 Claude 包装文件只有在归属明确且未被本地修改时，才可以被完整 Claude Skill 替换。
+
+v0.2.0 将 20 个 Skill 改为 `autogo-` 前缀。旧无前缀目录属于显式 tombstone：哈希匹配时先备份再清理，同时创建新前缀目录；有本地修改时保留旧文件但不把它写入新的管理清单。
+
+对于 v0.1.0 的 `.harness/manifest.json`，Claude Code 先安装时只能迁移公共的项目根 Runtime，必须保留 `.agents/` 投影和旧 Manifest，直到后续 Codex 安装完成其归属迁移。任何 Agent 的迁移都不能消费另一 Agent 尚未接管的路径。
 
 必须保留：
 
@@ -523,23 +630,11 @@ Observation
 - 本地修改文件；
 - `.harness/` 下无法确认归属的 Evidence 和用户数据。
 
-升级后，`work-continue` 应在下一次使用时对账旧 Progress/Workgraph，并按当前复杂度选择继续使用、简化或归档。
+升级后，`autogo-work-continue` 应在下一次使用时对账旧 Progress/Workgraph，并按当前复杂度选择继续使用、简化或归档。
 
 ---
 
-## 19. 卸载模型
-
-卸载器：
-
-1. 删除未被本地修改的 `.agents` 管理文件；
-2. 移除 Harness 托管区块；
-3. 保留本地修改的 Harness 文件；
-4. 保留项目代码、业务文档、Progress、Workgraph 和已产生的实际制品；
-5. 不删除无法确认归属的数据。
-
----
-
-## 20. 完成定义
+## 19. 完成定义
 
 Agent 宣称任务完成前必须：
 
@@ -553,43 +648,71 @@ Agent 宣称任务完成前必须：
 
 ---
 
-## 21. 验收标准
+## 20. 验收标准
 
-### 21.1 Fresh Install
+### 20.1 CLI 与平台
 
-- 保留已有 `AGENTS.md` 内容；
-- 安装 20 个 Skill、工作流、模板和可选辅助；
-- 只创建 docs 根入口；
-- 不创建项目根 Runtime、`.harness/`、Progress、Workgraph、docs 子工作区或组件规则；
+- `make install` 默认优先写入非空的 `go env GOBIN`，否则写入 `$(go env GOPATH)/bin`，`BINDIR` 可以覆盖；
+- 安装过程不修改 `PATH`、Shell 配置或用户其他文件；
+- `autogo -i|--install [target]` 可用，`target` 默认当前目录；
+- `-a|--agent` 默认 `codex`，显式 `claude-code` 可用，未知 Agent 拒绝执行；
+- Linux 与 macOS 的 amd64/arm64 构建通过；运行验收以当前宿主为准，发行物和现行文档不包含 Windows 支持入口。
+
+### 20.2 首次安装与共存
+
+- Codex 安装保留已有 `AGENTS.md` 内容，只创建 Codex 路径和 `.autogo/manifests/codex.json`；
+- Claude Code 安装保留已有 `CLAUDE.md` 内容，只创建 Claude Code 路径和 `.autogo/manifests/claude-code.json`；
+- 两种安装各自包含 20 个完整 Skill、工作流、模板和可选辅助；所有 Skill 的目录名、frontmatter 名称和 Graph 引用均使用 `autogo-` 前缀；
+- Claude Code Skill 不引用缺失的 `.agents/skills/`，也不生成别名；
+- 同项目安装两种 Agent 后可以分别更新；
+- 首次安装只创建 docs 根入口，不创建项目根 Runtime、`.harness/`、Progress、Workgraph、docs 子工作区或业务组件规则；
 - 安装后结构校验通过。
 
-### 21.2 Idempotent Update
+### 20.3 更新与冲突
 
 - 重复安装不重复插入区块；
 - 未修改管理文件保持不变；
 - 本地修改不被静默覆盖；
-- 上游冲突生成候选和备份。
+- 上游冲突写入 `.autogo/conflicts/`；
+- force 替换和迁移前的备份写入 `.autogo/backups/`；
+- dry-run 对已有目标和缺失目标都不产生写入。
 
-### 21.3 v0.1.0 Migration
+### 20.4 旧版本迁移
 
 - 可识别的项目根 CLI 和 Runtime 被备份后移除；
-- `PROGRESS.md`、`WORKGRAPH.yaml` 和 docs 制品保留；
-- 本地修改的旧文件保留；
-- 新 Skills 不引用用户 CRUD 命令。
+- 旧 Codex Manifest 可以迁移到 agent-neutral 状态目录；
+- 可识别且未修改的 Claude 包装文件可以替换为完整 Skill；
+- `PROGRESS.md`、`WORKGRAPH.yaml`、docs 制品和本地修改文件保留；
+- 无法识别归属的 `.harness/manifest.json` 不被认领；
+- `--no-migrate-legacy` 不执行迁移。
 
-### 21.4 Agent-Native Behavior
+### 20.5 内置资源与独立运行
 
-- `change-intake` 自动选择制品和状态强度；
-- `harness-init` 按项目事实懒创建组件规则与工作区；
-- `/continue` 不依赖 CLI 状态切换；
-- `/evo` 默认 Proposal，不能自动削弱治理内核；
+- 源码中每个 Skill、模板和其他发行资源都有清晰独立的 Go 文件，按范畴子包组织，正文使用 raw string 变量；
+- 资源注册表不缺项、不重复，20 个 Skill 与规定模板全部可枚举；
+- 编译后的二进制不读取仓库 `payload/`、`VERSION` 或其他源码文件；
+- 在项目根目录构建并安装待验收二进制后，从 `temp/` 作为当前工作目录、仅通过 `PATH` 调用 `autogo`，仍可完成安装和重复更新；
+- 安装和更新在没有 Python 的环境中可运行；三项辅助脚本的 Python 依赖只在脚本被调用时出现。
+
+### 20.6 temp 验收边界
+
+`temp/` 只承载端到端验收目标项目。验收必须进入该目录，通过 `PATH` 调用已经由项目根目录构建并安装的 `autogo`，检查生成的目录结构、文件内容、Manifest、幂等更新和两种 Agent 共存结果。不得在 `temp/` 中复制项目源码、执行 Go 编译，或放置 GOBIN、GOPATH、模块缓存、构建缓存和发行二进制。
+
+Go 单元测试、竞态检查、静态检查、Linux/macOS 交叉构建和文件清单检查在项目根目录正常执行。跨平台运行结果只按实际执行的宿主声明；任何未执行项必须明确标记，不能记录为 PASS。端到端验收结束后保留 `temp/codex-project/`、`temp/claude-project/` 与 `temp/coexist-project/`，作为可直接检查的生成结果。
+
+### 20.7 Agent 原生行为
+
+- `autogo-change-intake` 自动选择制品和状态强度；
+- `autogo-harness-init` 按项目事实懒创建组件规则与工作区；
+- `autogo-work-continue` 不依赖 CLI 状态切换；
+- `autogo-harness-evolve` 默认 Proposal，不能自动削弱治理内核；
 - 用户可以只通过自然语言完成正常项目工作。
 
 ---
 
-## 22. 后续演进边界
+## 21. 后续演进边界
 
-未来可以增加：更丰富的历史场景回放、不同 Agent 客户端适配、可选 CI 校验和更强的多 Agent 协议。
+未来可以增加更多 Agent 适配器、更丰富的历史场景回放、可选 CI 校验和更强的多 Agent 协议。新增适配器只能增加路径和文件名映射，不能复制一套 Harness 工作流正文。
 
 但任何演进都必须继续满足：
 

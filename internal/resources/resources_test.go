@@ -1,0 +1,385 @@
+package resources
+
+import (
+	"os"
+	"os/exec"
+	"path"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+)
+
+func TestCatalogShapeAndContent(t *testing.T) {
+	files := Files()
+	if got, want := len(files), 45; got != want {
+		t.Fatalf("Files() count = %d, want %d", got, want)
+	}
+
+	wantKinds := map[string]int{
+		"skills/":    20,
+		"templates/": 16,
+		"workflows/": 2,
+		"internal/":  4,
+	}
+	gotKinds := map[string]int{}
+	seen := make(map[string]struct{}, len(files))
+	seenIDs := make(map[string]struct{}, len(files))
+	for _, asset := range files {
+		if asset.ID == "" {
+			t.Errorf("asset %q has an empty ID", asset.Path)
+		} else if _, ok := seenIDs[asset.ID]; ok {
+			t.Errorf("duplicate asset ID %q", asset.ID)
+		}
+		seenIDs[asset.ID] = struct{}{}
+		if _, ok := seen[asset.Path]; ok {
+			t.Errorf("duplicate asset path %q", asset.Path)
+		}
+		seen[asset.Path] = struct{}{}
+		if path.IsAbs(asset.Path) || path.Clean(asset.Path) != asset.Path || strings.HasPrefix(asset.Path, "../") {
+			t.Errorf("asset path is not relative and clean: %q", asset.Path)
+		}
+		assertSingleTrailingNewline(t, asset.Path, asset.Content)
+		for prefix := range wantKinds {
+			if strings.HasPrefix(asset.Path, prefix) {
+				gotKinds[prefix]++
+			}
+		}
+		if strings.HasSuffix(asset.Path, ".py") {
+			if asset.Mode != ModeExecutable {
+				t.Errorf("helper %q mode = %v, want executable", asset.Path, asset.Mode)
+			}
+		} else if asset.Mode != ModeFile {
+			t.Errorf("asset %q mode = %v, want regular file", asset.Path, asset.Mode)
+		}
+		for _, forbidden := range []string{
+			".agents/",
+			".claude/",
+			"AGENTS.md",
+			"CLAUDE.md",
+			"skills/<name>/SKILL.md",
+			"${CLAUDE_PROJECT_DIR}",
+			"Claude compatibility bridge",
+		} {
+			if strings.Contains(asset.Content, forbidden) {
+				t.Errorf("asset %q contains host-specific content %q", asset.Path, forbidden)
+			}
+		}
+	}
+
+	for prefix, want := range wantKinds {
+		if got := gotKinds[prefix]; got != want {
+			t.Errorf("%s asset count = %d, want %d", prefix, got, want)
+		}
+	}
+	for _, forbiddenPath := range []string{
+		"skills/continue/SKILL.md",
+		"skills/evo/SKILL.md",
+	} {
+		if _, ok := seen[forbiddenPath]; ok {
+			t.Errorf("legacy alias was included: %q", forbiddenPath)
+		}
+	}
+	for _, requiredPath := range []string{
+		"templates/component/{{INSTRUCTIONS_FILE}}.tmpl",
+		"templates/project/{{INSTRUCTIONS_FILE}}.project-context.md.tmpl",
+		"internal/build_index.py",
+		"internal/resolve_agents.py",
+		"internal/validate_harness.py",
+	} {
+		if _, ok := seen[requiredPath]; !ok {
+			t.Errorf("required asset is missing: %q", requiredPath)
+		}
+	}
+}
+
+func TestSkillRoutingLivesOnlyInWorkflowGraph(t *testing.T) {
+	const routeHeading = "## 后续路由"
+	render := strings.NewReplacer(
+		"{{AGENT_DIR}}", ".agent-test",
+		"{{INSTRUCTIONS_FILE}}", "INSTRUCTIONS.md",
+		"{{AUTOGO_VERSION}}", "test-version",
+	)
+
+	var graph string
+	skillNames := make([]string, 0, 20)
+	for _, asset := range Files() {
+		switch {
+		case asset.Path == "workflows/SKILL-GRAPH.md":
+			graph = asset.Content
+		case strings.HasPrefix(asset.Path, "skills/") && strings.HasSuffix(asset.Path, "/SKILL.md"):
+			if strings.Contains(asset.Content, routeHeading) {
+				t.Errorf("skill %q contains route section", asset.Path)
+			}
+			if strings.Contains(render.Replace(asset.Content), routeHeading) {
+				t.Errorf("rendered skill %q contains route section", asset.Path)
+			}
+			parts := strings.Split(asset.Path, "/")
+			if len(parts) != 3 {
+				t.Errorf("unexpected skill path %q", asset.Path)
+				continue
+			}
+			skillNames = append(skillNames, parts[1])
+		}
+	}
+
+	if got, want := len(skillNames), 20; got != want {
+		t.Fatalf("skill count = %d, want %d", got, want)
+	}
+	if graph == "" {
+		t.Fatal("workflow skill graph is missing")
+	}
+	for _, skillName := range skillNames {
+		if !strings.Contains(graph, skillName) {
+			t.Errorf("workflow skill graph does not cover %q", skillName)
+		}
+	}
+}
+
+func TestLegacyManualSkillAliasesAreNotPublished(t *testing.T) {
+	for _, asset := range Files() {
+		for _, alias := range []string{"/continue", "/evo"} {
+			if strings.Contains(asset.Content, alias) {
+				t.Errorf("asset %q publishes retired alias %q", asset.Path, alias)
+			}
+		}
+	}
+	for _, block := range Blocks() {
+		for _, alias := range []string{"/continue", "/evo"} {
+			if strings.Contains(block.Content, alias) {
+				t.Errorf("block %q publishes retired alias %q", block.Name, alias)
+			}
+		}
+	}
+}
+
+func TestSkillNamesFollowAgentSkillsSpecification(t *testing.T) {
+	render := strings.NewReplacer(
+		"{{AGENT_DIR}}", ".agent-test",
+		"{{INSTRUCTIONS_FILE}}", "INSTRUCTIONS.md",
+		"{{AUTOGO_VERSION}}", "test-version",
+	)
+	legacyNames := make([]string, 0, 20)
+	for _, asset := range Files() {
+		if !strings.HasPrefix(asset.Path, "skills/") || !strings.HasSuffix(asset.Path, "/SKILL.md") {
+			continue
+		}
+		parts := strings.Split(asset.Path, "/")
+		if len(parts) != 3 {
+			t.Errorf("unexpected skill path %q", asset.Path)
+			continue
+		}
+		skillName := parts[1]
+		if !strings.HasPrefix(skillName, "autogo-") {
+			t.Errorf("skill directory %q lacks autogo namespace", skillName)
+			continue
+		}
+		if !validAgentSkillName(skillName) {
+			t.Errorf("skill directory %q violates Agent Skills naming rules", skillName)
+		}
+		if asset.ID != asset.Path {
+			t.Errorf("skill %q ID = %q, want path", skillName, asset.ID)
+		}
+		if !strings.Contains(asset.Content, "\nname: "+skillName+"\n") {
+			t.Errorf("skill %q front matter name does not match its directory", skillName)
+		}
+		legacyNames = append(legacyNames, strings.TrimPrefix(skillName, "autogo-"))
+	}
+	if got, want := len(legacyNames), 20; got != want {
+		t.Fatalf("skill count = %d, want %d", got, want)
+	}
+
+	for _, asset := range Files() {
+		for _, candidate := range []string{asset.ID, asset.Path, asset.Content, render.Replace(asset.Content)} {
+			for _, legacyName := range legacyNames {
+				if containsBareSkillName(candidate, legacyName) {
+					t.Errorf("asset %q contains bare legacy skill reference %q", asset.Path, legacyName)
+				}
+			}
+		}
+	}
+	for _, block := range Blocks() {
+		for _, candidate := range []string{block.Content, render.Replace(block.Content)} {
+			for _, legacyName := range legacyNames {
+				if containsBareSkillName(candidate, legacyName) {
+					t.Errorf("block %q contains bare legacy skill reference %q", block.Name, legacyName)
+				}
+			}
+		}
+	}
+}
+
+func TestBlockCatalog(t *testing.T) {
+	blocks := Blocks()
+	if got, want := len(blocks), 3; got != want {
+		t.Fatalf("Blocks() count = %d, want %d", got, want)
+	}
+
+	want := map[string]string{
+		"{{INSTRUCTIONS_FILE}}":      "ROOT-CONTRACT",
+		"docs/{{INSTRUCTIONS_FILE}}": "DOCS-CONTRACT",
+		"docs/README.md":             "DOCS-README",
+	}
+	seenIDs := make(map[string]struct{}, len(blocks))
+	for _, block := range blocks {
+		if block.ID == "" {
+			t.Errorf("block %q has an empty ID", block.Name)
+		} else if _, ok := seenIDs[block.ID]; ok {
+			t.Errorf("duplicate block ID %q", block.ID)
+		}
+		seenIDs[block.ID] = struct{}{}
+		if got, ok := want[block.Path]; !ok || got != block.Name {
+			t.Errorf("unexpected block target/name: %q %q", block.Path, block.Name)
+		}
+		assertSingleTrailingNewline(t, block.Path+"#"+block.Name, block.Content)
+		if block.Name == "DOCS-README" && strings.Contains(block.Content, "{{") {
+			t.Errorf("docs README block must be agent-neutral, got tokenized content")
+		}
+		if strings.Contains(block.Content, "Claude compatibility bridge") {
+			t.Errorf("legacy Claude bridge content remains in block %q", block.Name)
+		}
+	}
+}
+
+func TestSourceDoesNotContainLegacyBacktickMarker(t *testing.T) {
+	_, filename, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("resolve resources test source path")
+	}
+	legacyMarker := "{{AUTO" + "GO_RAW_BACKTICK}}"
+	err := filepath.Walk(filepath.Dir(filename), func(filename string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		if info.IsDir() || filepath.Ext(filename) != ".go" {
+			return nil
+		}
+		content, err := os.ReadFile(filename)
+		if err != nil {
+			return err
+		}
+		if strings.Contains(string(content), legacyMarker) {
+			t.Errorf("Go source %q contains legacy backtick marker", filename)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("scan resource Go sources: %v", err)
+	}
+}
+
+func TestCatalogContentDecodesSourceEscapes(t *testing.T) {
+	encodedBacktick := "\\" + "u0060"
+	legacyMarker := "{{AUTO" + "GO_RAW_BACKTICK}}"
+	render := strings.NewReplacer(
+		"{{AGENT_DIR}}", ".agent-test",
+		"{{INSTRUCTIONS_FILE}}", "INSTRUCTIONS.md",
+		"{{AUTOGO_VERSION}}", "test-version",
+	)
+	assertDecoded := func(name, content string) {
+		t.Helper()
+		for _, forbidden := range []string{encodedBacktick, legacyMarker} {
+			if strings.Contains(content, forbidden) {
+				t.Errorf("%s exposes source-only backtick encoding %q", name, forbidden)
+			}
+			if candidate := render.Replace(content); strings.Contains(candidate, forbidden) {
+				t.Errorf("rendered installation candidate %s contains %q", name, forbidden)
+			}
+		}
+	}
+
+	seenBacktick := false
+	for _, asset := range Files() {
+		assertDecoded("asset "+asset.Path, asset.Content)
+		seenBacktick = seenBacktick || strings.Contains(asset.Content, "`")
+	}
+	for _, block := range Blocks() {
+		assertDecoded("block "+block.Name, block.Content)
+		seenBacktick = seenBacktick || strings.Contains(block.Content, "`")
+	}
+	if !seenBacktick {
+		t.Fatal("catalog contains no restored Markdown backticks")
+	}
+}
+
+func TestCatalogAccessorsReturnCopies(t *testing.T) {
+	files := Files()
+	files[0].Path = "changed"
+	if Files()[0].Path == "changed" {
+		t.Fatal("Files() exposes mutable catalog slice")
+	}
+
+	blocks := Blocks()
+	blocks[0].Path = "changed"
+	if Blocks()[0].Path == "changed" {
+		t.Fatal("Blocks() exposes mutable catalog slice")
+	}
+}
+
+func TestEmbeddedPythonHelpersCompileAfterRendering(t *testing.T) {
+	python, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("python3 is unavailable")
+	}
+
+	render := strings.NewReplacer(
+		"{{AGENT_DIR}}", ".agent-test",
+		"{{INSTRUCTIONS_FILE}}", "INSTRUCTIONS.md",
+		"{{AUTOGO_VERSION}}", "test-version",
+	)
+	for _, asset := range Files() {
+		if !strings.HasSuffix(asset.Path, ".py") {
+			continue
+		}
+		name := filepath.Base(asset.Path)
+		filename := filepath.Join(t.TempDir(), name)
+		if err := os.WriteFile(filename, []byte(render.Replace(asset.Content)), asset.Mode); err != nil {
+			t.Fatalf("write rendered helper %s: %v", asset.Path, err)
+		}
+		command := exec.Command(python, "-m", "py_compile", filename)
+		if output, err := command.CombinedOutput(); err != nil {
+			t.Fatalf("compile rendered helper %s: %v\n%s", asset.Path, err, output)
+		}
+	}
+}
+
+func assertSingleTrailingNewline(t *testing.T, name, content string) {
+	t.Helper()
+	if !strings.HasSuffix(content, "\n") || strings.HasSuffix(content, "\n\n") {
+		t.Errorf("%s must end with exactly one newline", name)
+	}
+}
+
+func validAgentSkillName(name string) bool {
+	if len(name) == 0 || len(name) > 64 || name[0] == '-' || name[len(name)-1] == '-' || strings.Contains(name, "--") {
+		return false
+	}
+	for _, character := range []byte(name) {
+		if character != '-' && (character < 'a' || character > 'z') && (character < '0' || character > '9') {
+			return false
+		}
+	}
+	return true
+}
+
+func containsBareSkillName(content, skillName string) bool {
+	for offset := 0; offset <= len(content)-len(skillName); {
+		index := strings.Index(content[offset:], skillName)
+		if index < 0 {
+			return false
+		}
+		index += offset
+		before := index == 0 || !skillNameCharacter(content[index-1])
+		afterIndex := index + len(skillName)
+		after := afterIndex == len(content) || !skillNameCharacter(content[afterIndex])
+		if before && after {
+			return true
+		}
+		offset = index + len(skillName)
+	}
+	return false
+}
+
+func skillNameCharacter(character byte) bool {
+	return character == '-' || character >= 'a' && character <= 'z' || character >= '0' && character <= '9'
+}
