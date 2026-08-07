@@ -287,7 +287,17 @@ project/
 │   └── manifests/codex.json
 └── docs/
     ├── AGENTS.md
-    └── README.md
+    ├── README.md
+    ├── architecture/{README.md,INDEX.md}
+    ├── bugs/{README.md,INDEX.md}
+    ├── decisions/{README.md,INDEX.md}
+    ├── harness/evolution/{README.md,INDEX.md}
+    ├── journal/{README.md,INDEX.md}
+    ├── operations/{README.md,INDEX.md}
+    ├── plans/{README.md,INDEX.md}
+    ├── reviews/{README.md,INDEX.md}
+    ├── scenarios/{README.md,INDEX.md}
+    └── specs/{README.md,INDEX.md}
 ```
 
 ### 8.2 Claude Code
@@ -308,7 +318,17 @@ project/
 │   └── manifests/claude-code.json
 └── docs/
     ├── CLAUDE.md
-    └── README.md
+    ├── README.md
+    ├── architecture/{README.md,INDEX.md}
+    ├── bugs/{README.md,INDEX.md}
+    ├── decisions/{README.md,INDEX.md}
+    ├── harness/evolution/{README.md,INDEX.md}
+    ├── journal/{README.md,INDEX.md}
+    ├── operations/{README.md,INDEX.md}
+    ├── plans/{README.md,INDEX.md}
+    ├── reviews/{README.md,INDEX.md}
+    ├── scenarios/{README.md,INDEX.md}
+    └── specs/{README.md,INDEX.md}
 ```
 
 ### 8.3 单一内容源与 Agent 适配器
@@ -337,6 +357,8 @@ locale 是项目级安装属性。已有另一个 Agent Manifest 时，新安装
 
 Manifest 是安装生命周期元数据，不是项目工作状态，也不参与 Skill 路由。
 
+首次安装会创建全部标准 docs 工作区及各自的 `README.md`、`INDEX.md`。这些文件使用 create-if-missing 语义：已有内容和权限保持不变，创建后归项目与 Agent 维护，不写入 Agent 管理文件清单。
+
 首次安装不创建：
 
 ```text
@@ -344,8 +366,8 @@ harness / harness.cmd
 .harness/
 PROGRESS.md
 WORKGRAPH.yaml
-docs/specs/、docs/plans/ 等工作区
 任何业务组件治理文件
+具体 Spec、Plan、Bug、Review 等任务制品
 ```
 
 ---
@@ -395,14 +417,14 @@ Skill 与持久知识工作域按领域映射，而不是按动作机械一对�
 | Close / Journal | `docs/journal/` |
 | Session Review / Evolution | `docs/harness/evolution/` |
 
-工作区由对应 Skill 在首次需要时创建，并同时生成：
+标准工作区由 `autogo -i` 一次性初始化，并同时生成：
 
 ```text
 README.md  = 稳定使用说明
 INDEX.md   = 动态制品索引
 ```
 
-AutoGo 不创建上述空目录。Agent 可以直接维护索引，也可调用所选 Agent `internal/` 目录中的 `build_index.py`。用户不执行文档命令。
+这些目录不是空占位：每个工作区都有领域说明和初始索引。初始化文件仅在缺失时创建，现有内容与权限不被重复安装或 `--force` 覆盖。Agent 可以直接维护索引，也可调用所选 Agent `internal/` 目录中的 `build_index.py`；用户不执行文档命令。具体任务制品仍由 Skill 按真实工作创建。
 
 ---
 
@@ -579,7 +601,7 @@ AutoGo 将以下三个 Python 脚本作为资源包的 `common` 材料，安装�
 
 ### 16.1 `build_index.py`
 
-扫描已有 docs 工作区 Markdown Front Matter，更新 `INDEX.md` 托管区块。它不决定是否创建文档或工作区。
+扫描已初始化 docs 工作区的 Markdown Front Matter，更新 `INDEX.md` 托管区块。它不创建工作区或具体任务文档。
 
 ### 16.2 `resolve_agents.py`
 
@@ -592,7 +614,7 @@ AutoGo 将以下三个 Python 脚本作为资源包的 `common` 材料，安装�
 - 根托管区块；
 - 20 个 Skill 和必需章节；
 - 根 Progress 生命周期标记、Plan/Spec 模板父子关系和 Lifecycle Skill 的 Progress 接入点；
-- docs 活跃工作区 README/INDEX；
+- 10 个标准 docs 工作区及其 README/INDEX；
 - 组件治理文件的父引用；
 - 遗留项目根 Runtime。
 
@@ -614,13 +636,14 @@ harness/
         ├── blocks/
         ├── skills/
         ├── templates/
+        ├── workspaces/
         ├── workflows/
         ├── internal/README.md
         ├── README.md
         └── INDEX.md
 ```
 
-`pack.json` 是资源 catalog 的唯一 owner，必须声明 schema、pack 名称、默认/支持 locale，以及每项资源的稳定 ID、file/block 类型、common/locale 作用域、源路径、目标路径、文件模式、托管区块名和 `digests`。它不声明 Harness 版本或最低兼容 AutoGo 版本。common 资源使用 `common` digest，语言资源为每个 supported locale 保存独立 SHA-256；因此后续增加英文只需补完整目录和对应 digest，不改变 schema。
+`pack.json` 是资源 catalog 的唯一 owner，必须声明 schema、pack 名称、默认/支持 locale，以及每项资源的稳定 ID、file/seed/block 类型、common/locale 作用域、源路径、目标路径、文件模式、托管区块名和 `digests`。它不声明 Harness 版本或最低兼容 AutoGo 版本。common 资源使用 `common` digest，语言资源为每个 supported locale 保存独立 SHA-256；因此后续增加英文只需补完整目录和对应 digest，不改变 schema。
 
 - `locales/<locale>/` 是语言一级路由维度；MVP 只包含 `zh-CN`；
 - 不随语言变化的三项 Python 脚本位于 `common/`，不能为每种语言复制；
@@ -650,6 +673,8 @@ harness/
 - `--force` 时先备份再替换。
 
 备份写入 `.autogo/backups/`。备份和冲突路径按 Agent 与安装批次隔离，不能因同一秒内安装两种 Agent 而相互覆盖。
+
+docs 工作区 README/INDEX 属于 project seed，不属于上述 Agent 管理文件：路径缺失时事务性创建，路径已存在时无条件保留内容和权限；`--force` 也不能取得其覆盖或删除权。seed 不写入 Agent Manifest，具体任务制品同样归项目所有。
 
 ### 17.3 Manifest 边界
 
@@ -721,12 +746,13 @@ Agent 宣称任务完成前必须：
 
 - Codex 安装保留已有 `AGENTS.md` 内容，只创建 Codex 路径和 `.autogo/manifests/codex.json`；
 - Claude Code 安装保留已有 `CLAUDE.md` 内容，只创建 Claude Code 路径和 `.autogo/manifests/claude-code.json`；
-- 两种安装都一次性安装完整 catalog：43 个文件资源和 3 个托管区块，其中包含 20 个完整 Skill、工作流、模板和可选辅助；所有 Skill 的目录名、frontmatter 名称和 Graph 引用均使用 `autogo-` 前缀；
+- 两种安装都一次性安装完整 catalog：43 个 Agent 文件资源、20 个 docs 初始化 seed 和 3 个托管区块，其中包含 20 个完整 Skill、工作流、模板、可选辅助及 10 个标准 docs 工作域；所有 Skill 的目录名、frontmatter 名称和 Graph 引用均使用 `autogo-` 前缀；
 - 每个 Skill 的 frontmatter 只包含 `name` 和 `description`，不存在自定义 `metadata`；
 - Claude Code Skill 不引用缺失的 `.agents/skills/`，也不生成别名；
 - 同项目安装两种 Agent 后可以分别更新；
 - 同项目两种 Agent 的 locale 必须一致；
-- 首次安装只创建 docs 根入口，不创建项目根 Runtime、`.harness/`、Progress、Workgraph、docs 子工作区或业务组件规则；
+- 首次安装创建全部标准 docs 工作区及其 README/INDEX，但不创建项目根 Runtime、`.harness/`、Progress、Workgraph、具体任务制品或业务组件规则；
+- docs 初始化 seed 只在文件缺失时创建；已有内容、权限以及后续项目修改在重复安装和 `--force` 下均保持不变；
 - 安装后结构校验通过。
 
 ### 20.3 更新与冲突
@@ -750,7 +776,7 @@ Agent 宣称任务完成前必须：
 ### 20.5 外置资源与独立运行
 
 - Go 源码不包含 Skill、模板、治理区块、工作流或辅助脚本正文；
-- `harness/pack.json` 可枚举 43 个文件资源和 3 个托管区块，不缺项、不重复，并校验模式和 SHA-256；
+- `harness/pack.json` 可枚举 43 个 Agent 文件资源、20 个 docs 初始化 seed 和 3 个托管区块，不缺项、不重复，并校验模式和 SHA-256；
 - `harness/locales/zh-CN/` 完整存在，`common/` 只保存不需要翻译的资源，当前不发布 `en-US`；
 - 安装后的二进制只读取 `AUTOGO_HOME/harness`，不读取仓库 `harness/` 或其他源码文件；
 - pack Manifest、资源哈希、路径、symlink 或 locale 无效时拒绝执行，且不创建目标项目；
@@ -767,7 +793,7 @@ Go 单元测试、竞态检查、静态检查、Linux/macOS 交叉构建和文�
 ### 20.7 Agent 原生行为
 
 - `autogo-change-intake` 自动选择制品和状态强度；
-- `autogo-harness-init` 在首次真实工作时创建最小 Objective → Plan → Spec，再按项目事实懒创建组件规则与工作区；
+- `autogo-harness-init` 在首次真实工作时创建最小 Objective → Plan → Spec，再按项目事实创建组件规则，并复用已初始化工作区创建具体制品；
 - `autogo-change-intake`、`autogo-work-continue` 和 Close 流程以 Progress 为入口/出口，自动循环领取 ready Spec；
 - Plan 的 `managed_specs`、Spec 的 `parent_plan`、Plan Checklist 与 Spec AC 可以完整追溯；
 - Implement/TDD/E2E/Deploy 只有 Evidence 成立后才勾选，Close 严格汇总 Spec → Plan → Objective；

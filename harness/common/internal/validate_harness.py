@@ -17,6 +17,7 @@ AGENT_DIR = "{{AGENT_DIR}}"
 INSTRUCTIONS_FILE = "{{INSTRUCTIONS_FILE}}"
 ROOT_BEGIN = "<!-- AGENT-HARNESS:BEGIN ROOT-CONTRACT -->"
 DOCS_BEGIN = "<!-- AGENT-HARNESS:BEGIN DOCS-CONTRACT -->"
+DOCS_README_BEGIN = "<!-- AGENT-HARNESS:BEGIN DOCS-README -->"
 REQUIRED_SKILL_SECTIONS = {
     "## 目标",
     "## 触发条件",
@@ -40,6 +41,10 @@ LIFECYCLE_SKILLS = {
     "autogo-change-review", "autogo-env-manage", "autogo-e2e-run", "autogo-deploy", "autogo-change-close",
 }
 SKILL_NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+REQUIRED_DOC_WORKSPACES = {
+    "architecture", "bugs", "decisions", "harness/evolution", "journal",
+    "operations", "plans", "reviews", "scenarios", "specs",
+}
 
 
 @dataclass
@@ -129,10 +134,28 @@ def validate(root: Path) -> list[Issue]:
                 issues.append(Issue("error", "LIFECYCLE_TEMPLATE", f"lifecycle template marker is missing: {marker}", relative))
 
     docs = root / "docs"
-    if docs.exists():
+    if not docs.exists():
+        issues.append(Issue("error", "DOCS_MISSING", "docs workspace root is missing", "docs"))
+    else:
         docs_instructions = docs / INSTRUCTIONS_FILE
-        if docs_instructions.exists() and DOCS_BEGIN not in read(docs_instructions):
-            issues.append(Issue("warning", "DOCS_BLOCK_MISSING", f"docs {INSTRUCTIONS_FILE} exists without Harness docs contract block", str(docs_instructions.relative_to(root))))
+        if not docs_instructions.is_file():
+            issues.append(Issue("error", "DOCS_INSTRUCTIONS_MISSING", f"docs {INSTRUCTIONS_FILE} is missing", str(docs_instructions.relative_to(root))))
+        elif DOCS_BEGIN not in read(docs_instructions):
+            issues.append(Issue("error", "DOCS_BLOCK_MISSING", f"docs {INSTRUCTIONS_FILE} lacks the Harness docs contract block", str(docs_instructions.relative_to(root))))
+        docs_readme = docs / "README.md"
+        if not docs_readme.is_file():
+            issues.append(Issue("error", "DOCS_README_MISSING", "docs README.md is missing", str(docs_readme.relative_to(root))))
+        elif DOCS_README_BEGIN not in read(docs_readme):
+            issues.append(Issue("error", "DOCS_README_BLOCK_MISSING", "docs README.md lacks the Harness docs block", str(docs_readme.relative_to(root))))
+        for relative in sorted(REQUIRED_DOC_WORKSPACES):
+            workspace = docs / relative
+            if not workspace.is_dir():
+                issues.append(Issue("error", "WORKSPACE_MISSING", "required docs workspace is missing", str(workspace.relative_to(root))))
+                continue
+            for required in ("README.md", "INDEX.md"):
+                path = workspace / required
+                if not path.is_file():
+                    issues.append(Issue("error", "WORKSPACE_META_MISSING", f"required docs workspace file is missing: {required}", str(path.relative_to(root))))
         for directory in sorted(p for p in docs.rglob("*") if p.is_dir()):
             excluded = {"README.md", "INDEX.md", INSTRUCTIONS_FILE}
             docs_here = [p for p in directory.glob("*.md") if p.name not in excluded]

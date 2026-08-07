@@ -9,7 +9,7 @@
 - 不安装项目根 `./harness`，不要求用户执行 Work/Doc/Component CRUD；
 - Skills 根据上下文自动维护必要的文档和进度；
 - `{{AGENT_DIR}}/internal/` 只提供可选机械辅助，不负责策略和编排；
-- `PROGRESS.md`、`WORKGRAPH.yaml` 和 docs 子工作区均按风险懒创建。
+- 标准 docs 子工作区及其 README/INDEX 一次性初始化；`PROGRESS.md`、`WORKGRAPH.yaml` 和具体任务制品仍按真实工作创建。
 
 ## 入口
 

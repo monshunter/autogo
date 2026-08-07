@@ -38,6 +38,10 @@ func Blocks() []Block {
 	return testCatalog.Blocks()
 }
 
+func Seeds() []Seed {
+	return testCatalog.Seeds()
+}
+
 func TestCatalogShapeAndContent(t *testing.T) {
 	files := Files()
 	if got, want := len(files), 43; got != want {
@@ -361,15 +365,15 @@ func TestProgressDrivenPlanSpecLifecycleContract(t *testing.T) {
 
 func TestLegacyManualSkillAliasesAreNotPublished(t *testing.T) {
 	for _, asset := range Files() {
-		for _, alias := range []string{"/continue", "/evo"} {
-			if strings.Contains(asset.Content, alias) {
+		for _, alias := range []string{"continue", "evo"} {
+			if containsManualSkillAlias(asset.Content, alias) {
 				t.Errorf("asset %q publishes retired alias %q", asset.Path, alias)
 			}
 		}
 	}
 	for _, block := range Blocks() {
-		for _, alias := range []string{"/continue", "/evo"} {
-			if strings.Contains(block.Content, alias) {
+		for _, alias := range []string{"continue", "evo"} {
+			if containsManualSkillAlias(block.Content, alias) {
 				t.Errorf("block %q publishes retired alias %q", block.Name, alias)
 			}
 		}
@@ -486,6 +490,50 @@ func TestBlockCatalog(t *testing.T) {
 	}
 }
 
+func TestDocsWorkspaceSeedCatalog(t *testing.T) {
+	seeds := Seeds()
+	if got, want := len(seeds), 20; got != want {
+		t.Fatalf("Seeds() count = %d, want %d", got, want)
+	}
+
+	want := make(map[string]struct{}, 20)
+	for _, workspace := range []string{
+		"architecture",
+		"bugs",
+		"decisions",
+		"harness/evolution",
+		"journal",
+		"operations",
+		"plans",
+		"reviews",
+		"scenarios",
+		"specs",
+	} {
+		for _, filename := range []string{"README.md", "INDEX.md"} {
+			want[path.Join("docs", workspace, filename)] = struct{}{}
+		}
+	}
+	seen := make(map[string]struct{}, len(seeds))
+	for _, seed := range seeds {
+		if _, ok := want[seed.Path]; !ok {
+			t.Errorf("unexpected project seed path %q", seed.Path)
+		}
+		if _, duplicate := seen[seed.Path]; duplicate {
+			t.Errorf("duplicate project seed path %q", seed.Path)
+		}
+		seen[seed.Path] = struct{}{}
+		if seed.Mode != ModeFile {
+			t.Errorf("project seed %q mode = %v, want regular file", seed.Path, seed.Mode)
+		}
+		assertSingleTrailingNewline(t, seed.Path, seed.Content)
+	}
+	for required := range want {
+		if _, ok := seen[required]; !ok {
+			t.Errorf("missing project seed %q", required)
+		}
+	}
+}
+
 func TestSourceDoesNotContainLegacyBacktickMarker(t *testing.T) {
 	_, filename, _, ok := runtime.Caller(0)
 	if !ok {
@@ -555,6 +603,10 @@ func TestExternalCatalogContentHasNoSourceEscapes(t *testing.T) {
 		assertDecoded("block "+block.Name, block.Content)
 		seenBacktick = seenBacktick || strings.Contains(block.Content, "`")
 	}
+	for _, seed := range Seeds() {
+		assertDecoded("seed "+seed.Path, seed.Content)
+		seenBacktick = seenBacktick || strings.Contains(seed.Content, "`")
+	}
 	if !seenBacktick {
 		t.Fatal("catalog contains no restored Markdown backticks")
 	}
@@ -571,6 +623,12 @@ func TestCatalogAccessorsReturnCopies(t *testing.T) {
 	blocks[0].Path = "changed"
 	if Blocks()[0].Path == "changed" {
 		t.Fatal("Blocks() exposes mutable catalog slice")
+	}
+
+	seeds := Seeds()
+	seeds[0].Path = "changed"
+	if Seeds()[0].Path == "changed" {
+		t.Fatal("Seeds() exposes mutable catalog slice")
 	}
 }
 
@@ -639,6 +697,23 @@ func containsBareSkillName(content, skillName string) bool {
 
 func skillNameCharacter(character byte) bool {
 	return character == '-' || character >= 'a' && character <= 'z' || character >= '0' && character <= '9'
+}
+
+func containsManualSkillAlias(content, alias string) bool {
+	needle := "/" + alias
+	for offset := 0; offset <= len(content)-len(needle); {
+		index := strings.Index(content[offset:], needle)
+		if index < 0 {
+			return false
+		}
+		index += offset
+		after := index + len(needle)
+		if after == len(content) || !skillNameCharacter(content[after]) {
+			return true
+		}
+		offset = after
+	}
+	return false
 }
 
 func testPackRoot(t *testing.T) string {

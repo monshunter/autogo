@@ -18,6 +18,15 @@ type Asset struct {
 	Mode    fs.FileMode
 }
 
+// Seed is a create-if-missing project file. After initialization its content
+// belongs to the project and is never updated or removed by the installer.
+type Seed struct {
+	ID      string
+	Path    string
+	Content string
+	Mode    fs.FileMode
+}
+
 // Block is managed content merged into an existing project file.
 // Path is relative to the target project root and may contain render tokens.
 type Block struct {

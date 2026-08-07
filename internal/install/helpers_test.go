@@ -29,13 +29,6 @@ func TestRenderedHelpersWorkForEachAgentLayout(t *testing.T) {
 				t.Fatal(err)
 			}
 			workspace := filepath.Join(root, "docs", "specs")
-			if err := os.MkdirAll(workspace, 0o755); err != nil {
-				t.Fatal(err)
-			}
-			for _, name := range []string{"README.md", "INDEX.md"} {
-				source := filepath.Join(root, test.agentDir, "templates", "workspace", name+".tmpl")
-				writeTestFile(t, filepath.Join(workspace, name), readTestFile(t, source), 0o644)
-			}
 			writeTestFile(t, filepath.Join(workspace, "SPEC-001.md"), []byte("---\nid: SPEC-001\nkind: spec\ntitle: Test Spec\nstatus: approved\nupdated_at: 2026-08-04\n---\n\n# Test Spec\n"), 0o644)
 
 			buildIndex := filepath.Join(root, test.agentDir, "internal", "build_index.py")
@@ -68,6 +61,14 @@ func TestRenderedHelpersWorkForEachAgentLayout(t *testing.T) {
 			}
 			if !strings.Contains(string(output), "0 errors, 0 warnings") {
 				t.Fatalf("unexpected validator output: %s", output)
+			}
+
+			if err := os.Remove(filepath.Join(root, "docs", "plans", "INDEX.md")); err != nil {
+				t.Fatal(err)
+			}
+			output, err = exec.Command(python, validate, "--root", root, "--strict").CombinedOutput()
+			if err == nil || !strings.Contains(string(output), "WORKSPACE_META_MISSING") {
+				t.Fatalf("validator accepted incomplete docs structure: err=%v\n%s", err, output)
 			}
 		})
 	}

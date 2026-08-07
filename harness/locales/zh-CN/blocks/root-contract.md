@@ -196,7 +196,7 @@ flowchart TD
 ## 8. 文档与项目状态
 
 - `docs/` 保存长期、可审阅、可版本控制的知识；运行日志、截图和临时制品使用项目已有制品目录或按需创建的临时目录。
-- docs 子工作区在首次真正需要时懒创建，并同时创建 `README.md` 与 `INDEX.md`；不得在安装阶段预建大量空目录。
+- 标准 docs 子工作区及其 `README.md`、`INDEX.md` 在安装阶段一次性初始化；初始化文件随后归项目所有，重复安装不得覆盖。具体 Spec、Plan、Bug 等任务制品仍只按真实工作创建。
 - `README.md` 是稳定使用说明，`INDEX.md` 是动态制品索引。索引由 Agent 直接维护或调用 `{{AGENT_DIR}}/internal/build_index.py` 更新，用户无需执行命令。
 - `PROGRESS.md` 是所有 Harness 项目工作循环的 Agent 维护生命周期视图，表达 Objective/Plan/Spec 父子关系、跨 Spec 依赖、当前焦点、Evidence 和 Next Action；每轮开始读取或创建，每轮结束回写。
 - `WORKGRAPH.yaml` 只在 R3、多 Agent、多 Worktree或复杂 DAG 确有需要时创建；即使存在，也由 Agent 自动维护，不成为用户操作界面。

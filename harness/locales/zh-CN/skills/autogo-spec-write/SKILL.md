@@ -29,7 +29,7 @@ description: "创建或更新可验收的行为规范、边界和非目标；在
 ## 执行步骤
 1. 从 Progress 读取当前父 Plan 和已领取子 Spec；无父 Plan 时返回 autogo-change-intake，不创建孤立 Spec
 2. 搜索并复用父 Plan 已管理的 Spec，避免重复事实源
-3. 首次需要时懒创建 docs/specs/ 及 README、INDEX
+3. 使用已初始化的 `docs/specs/`，保留项目自有 README/INDEX 内容并更新索引
 4. 写入 `parent_plan`，从目标、用户、场景、边界和非目标开始
 5. 定义正常流程、异常流程、数据/权限/兼容性约束
 6. 为每条验收标准分配稳定 AC ID，并初始化未勾选的验收 Checklist；未获得 Evidence 前不得打勾

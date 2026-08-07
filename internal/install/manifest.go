@@ -112,7 +112,7 @@ func newManifest(agentName, autogoVersion string, catalog resources.Catalog) man
 		ManagedBlocks: make(map[string]blockRecord),
 		Notes: []string{
 			"autogo is an installation lifecycle tool, not a project task runtime.",
-			"Project artifacts and lazily created Harness state remain project-owned.",
+			"Initialized docs workspace files and all project artifacts remain project-owned.",
 		},
 	}
 }

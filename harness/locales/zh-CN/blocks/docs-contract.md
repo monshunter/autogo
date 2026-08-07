@@ -1,10 +1,10 @@
 # docs 作用域 Agent 契约
 
-本目录保存持久、可审阅、可版本控制的项目知识。Agent 应按实际需要创建工作区，不在安装阶段预建空目录。
+本目录保存持久、可审阅、可版本控制的项目知识。安装器会创建完整标准工作区骨架；Agent 按真实工作创建具体制品，不预造任务内容。
 
 ## 规则
 
-1. 每个首次启用的 docs 子工作区必须同时创建 `README.md` 和 `INDEX.md`；可从 `{{AGENT_DIR}}/templates/workspace/` 复制并按领域改写。
+1. 标准 docs 子工作区及其 `README.md`、`INDEX.md` 由安装器在缺失时初始化；已有内容归项目所有，重复安装不得覆盖。新增非标准工作区可从 `{{AGENT_DIR}}/templates/workspace/` 创建。
 2. `README.md` 说明目的、允许制品、命名、生命周期、负责 Skill 和归档规则；`INDEX.md` 只做动态索引，不重复正文。
 3. 文档应使用稳定 ID 和最小 Front Matter；未启用正式 ID 体系的小项目可采用清晰文件名，不为形式化而形式化。
 4. Spec、Design、ADR、Plan、Review、Bug、Scenario、Operation、Journal、Evolution 各自保持职责边界。

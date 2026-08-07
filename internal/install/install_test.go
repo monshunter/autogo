@@ -76,6 +76,9 @@ func TestFreshInstallUsesOnlySelectedAgent(t *testing.T) {
 					t.Fatalf("managed block %s#%s: found=%v err=%v", block.relative, block.name, found, err)
 				}
 			}
+			for _, seed := range integrationCatalog.Seeds() {
+				assertRegularFile(t, filepath.Join(root, filepath.FromSlash(seed.Path)))
+			}
 
 			skills, err := filepath.Glob(filepath.Join(root, test.agentDir, "skills", "*", "SKILL.md"))
 			if err != nil {
@@ -96,6 +99,36 @@ func TestFreshInstallUsesOnlySelectedAgent(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestInstallPreservesExistingDocsWorkspaceSeeds(t *testing.T) {
+	root := t.TempDir()
+	readmePath := filepath.Join(root, "docs", "specs", "README.md")
+	indexPath := filepath.Join(root, "docs", "specs", "INDEX.md")
+	readme := []byte("# Project-specific Specs rules\n")
+	index := []byte("# Project-specific Specs index\n")
+	writeTestFile(t, readmePath, readme, 0o600)
+	writeTestFile(t, indexPath, index, 0o640)
+
+	for _, force := range []bool{false, true} {
+		if _, err := Install(Options{Target: root, Agent: "codex", AutogoVersion: integrationVersion, Force: force}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := readTestFile(t, readmePath); !reflect.DeepEqual(got, readme) {
+		t.Fatalf("existing workspace README changed to %q", got)
+	}
+	if got := readTestFile(t, indexPath); !reflect.DeepEqual(got, index) {
+		t.Fatalf("existing workspace INDEX changed to %q", got)
+	}
+	if info, err := os.Stat(readmePath); err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("existing workspace README mode changed: info=%v err=%v", info, err)
+	}
+	if info, err := os.Stat(indexPath); err != nil || info.Mode().Perm() != 0o640 {
+		t.Fatalf("existing workspace INDEX mode changed: info=%v err=%v", info, err)
+	}
+	assertRegularFile(t, filepath.Join(root, "docs", "plans", "README.md"))
+	assertRegularFile(t, filepath.Join(root, "docs", "harness", "evolution", "INDEX.md"))
 }
 
 func TestDryRunMissingTargetDoesNotWrite(t *testing.T) {

@@ -154,7 +154,17 @@ project/
 │   └── manifests/codex.json
 └── docs/
     ├── AGENTS.md
-    └── README.md
+    ├── README.md
+    ├── architecture/{README.md,INDEX.md}
+    ├── bugs/{README.md,INDEX.md}
+    ├── decisions/{README.md,INDEX.md}
+    ├── harness/evolution/{README.md,INDEX.md}
+    ├── journal/{README.md,INDEX.md}
+    ├── operations/{README.md,INDEX.md}
+    ├── plans/{README.md,INDEX.md}
+    ├── reviews/{README.md,INDEX.md}
+    ├── scenarios/{README.md,INDEX.md}
+    └── specs/{README.md,INDEX.md}
 ```
 
 ### 3.2 Claude Code
@@ -175,10 +185,22 @@ project/
 │   └── manifests/claude-code.json
 └── docs/
     ├── CLAUDE.md
-    └── README.md
+    ├── README.md
+    ├── architecture/{README.md,INDEX.md}
+    ├── bugs/{README.md,INDEX.md}
+    ├── decisions/{README.md,INDEX.md}
+    ├── harness/evolution/{README.md,INDEX.md}
+    ├── journal/{README.md,INDEX.md}
+    ├── operations/{README.md,INDEX.md}
+    ├── plans/{README.md,INDEX.md}
+    ├── reviews/{README.md,INDEX.md}
+    ├── scenarios/{README.md,INDEX.md}
+    └── specs/{README.md,INDEX.md}
 ```
 
-两种适配都直接安装 catalog 中的全部材料，包括 20 个完整 Skill、工作流、模板和辅助脚本；不存在“简洁版/完整版”安装模式，也不会随着项目推进再切换 Harness 版本。所有 Skill 的目录名和 frontmatter `name` 都使用 `autogo-` 前缀，例如 `autogo-change-intake`，避免与项目或其他发行方的同名 Skill 冲突。[Agent Skills 规范](https://agentskills.io/specification)只要求用于发现与触发的 `name` 和 `description`，因此 AutoGo Skill 不再携带自定义 `metadata`。Claude Code 的 Skill 不再是指向 `.agents/skills/` 的包装文件，也不额外安装 `continue` 或 `evo` 别名 Skill。
+两种适配都直接安装 catalog 中的全部材料，包括 20 个完整 Skill、工作流、模板、辅助脚本，以及 10 个标准 docs 工作域的 README/INDEX；不存在“简洁版/完整版”安装模式，也不会随着项目推进再切换 Harness 版本。所有 Skill 的目录名和 frontmatter `name` 都使用 `autogo-` 前缀，例如 `autogo-change-intake`，避免与项目或其他发行方的同名 Skill 冲突。[Agent Skills 规范](https://agentskills.io/specification)只要求用于发现与触发的 `name` 和 `description`，因此 AutoGo Skill 不再携带自定义 `metadata`。Claude Code 的 Skill 不再是指向 `.agents/skills/` 的包装文件，也不额外安装 `continue` 或 `evo` 别名 Skill。
+
+docs 工作区的 `README.md` 和 `INDEX.md` 是 create-if-missing 初始化文件：缺失时由 `autogo -i` 创建，已有文件及其权限始终保留，之后由项目和 Agent 共同维护。
 
 ### 3.3 同项目共存
 
@@ -230,11 +252,11 @@ Harness 引导 Agent 完成：
 "按 autogo-harness-init 理解当前项目并初始化必要的项目事实，然后继续这个需求。"
 ```
 
-`autogo-harness-init` 会先读取真实项目，只在确有领域特殊性时创建局部治理文件，并只在当前任务需要时创建 docs 工作区。
+`autogo-harness-init` 会先读取真实项目，只在确有领域特殊性时创建局部治理文件，并在已初始化的 docs 工作区中只创建当前任务需要的具体制品。
 
 ## 5. 完整 Harness 与项目状态边界
 
-“完整安装”指治理区块、全部 Skill、工作流、模板和辅助脚本一次性全部安装。项目任务状态和项目专属规则必须来自真实工作，不能由安装器提前伪造，因此首次安装仍不创建：
+“完整安装”指治理区块、全部 Skill、工作流、模板、辅助脚本和完整 docs 工作区骨架一次性全部安装。项目任务状态和项目专属规则必须来自真实工作，不能由安装器提前伪造，因此首次安装仍不创建：
 
 ```text
 ./harness
@@ -242,12 +264,11 @@ harness.cmd
 .harness/
 PROGRESS.md
 WORKGRAPH.yaml
-docs/specs/
-docs/plans/
 任意业务组件的治理文件
+具体 Spec、Plan、Bug、Review 等任务制品
 ```
 
-`PROGRESS.md` 在首次真实工作生命周期开始时由 Agent 创建并持续维护；`WORKGRAPH.yaml`、docs 子工作区和组件治理文件仍按实际风险和项目结构创建，都不是安装器的预置输出。
+`PROGRESS.md` 在首次真实工作生命周期开始时由 Agent 创建并持续维护；`WORKGRAPH.yaml`、具体 docs 制品和组件治理文件仍按实际风险和项目结构创建。安装器只初始化标准工作域及其 README/INDEX，不伪造任何任务状态。
 
 ## 6. 渐进式形式化
 

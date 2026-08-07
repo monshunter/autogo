@@ -25,7 +25,7 @@
       "target": "README.md",
       "mode": "0644",
       "digests": {
-        "zh-CN": "56d2f7117cbe89ea80212930b18597d5aafd240828f3160e457c2905570ed6ea"
+        "zh-CN": "61adeb0b2440fef0e4dadbfc2226fc2f7680da6ce8efd5755c411e77d025e09d"
       }
     },
     {
@@ -36,7 +36,7 @@
       "target": "docs/{{INSTRUCTIONS_FILE}}",
       "name": "DOCS-CONTRACT",
       "digests": {
-        "zh-CN": "6a960b699b43aca3d70a69da32faddd74154fd6bf393b8b60b20039521cc9545"
+        "zh-CN": "9825fffc7ae37a29a2360fc91330330743b66f7dc222823740b728ab9b9847e2"
       }
     },
     {
@@ -47,7 +47,7 @@
       "target": "docs/README.md",
       "name": "DOCS-README",
       "digests": {
-        "zh-CN": "1a2aec5ad2fb0804be38d273d9b2bc20abef92bed924adbf3fdf77a3ed643c14"
+        "zh-CN": "086a96e5d1c5b4248012a0eab9e8ebcf7a8df30a191e75ea44b51184c6d74647"
       }
     },
     {
@@ -58,7 +58,227 @@
       "target": "{{INSTRUCTIONS_FILE}}",
       "name": "ROOT-CONTRACT",
       "digests": {
-        "zh-CN": "a2ec6ba5f1615998a5a6a6548f468df7c1e6e0303e798a2ff85523bb7377034d"
+        "zh-CN": "d4c8cbba9765800e7241d99deef47d0ec07319db8b8edace78abf922c95b56a7"
+      }
+    },
+    {
+      "id": "seed:docs/architecture/INDEX.md",
+      "kind": "seed",
+      "scope": "locale",
+      "source": "workspaces/architecture/INDEX.md",
+      "target": "docs/architecture/INDEX.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "c7f90a8c73adbf47f8353a4ea3f89ddfac471e236869c978972e50823bef3a29"
+      }
+    },
+    {
+      "id": "seed:docs/architecture/README.md",
+      "kind": "seed",
+      "scope": "locale",
+      "source": "workspaces/architecture/README.md",
+      "target": "docs/architecture/README.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "146b494cf1ef6f4ac17f66ce20b710d3f082fd99f6b0880d7ee0b3e84dcbbfe4"
+      }
+    },
+    {
+      "id": "seed:docs/bugs/INDEX.md",
+      "kind": "seed",
+      "scope": "locale",
+      "source": "workspaces/bugs/INDEX.md",
+      "target": "docs/bugs/INDEX.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "3d58c6829baf114d417907d35310f0f1be6f65870abb1e701649fe1220dcc009"
+      }
+    },
+    {
+      "id": "seed:docs/bugs/README.md",
+      "kind": "seed",
+      "scope": "locale",
+      "source": "workspaces/bugs/README.md",
+      "target": "docs/bugs/README.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "bb4a3c104430a5a87136c0270419e8f4819bab981b813bb8c8939632f9d27d97"
+      }
+    },
+    {
+      "id": "seed:docs/decisions/INDEX.md",
+      "kind": "seed",
+      "scope": "locale",
+      "source": "workspaces/decisions/INDEX.md",
+      "target": "docs/decisions/INDEX.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "bbc4426c3a8bca79dfa45315ab75049b14992870f7ab23ca7bea82b7ae6cf833"
+      }
+    },
+    {
+      "id": "seed:docs/decisions/README.md",
+      "kind": "seed",
+      "scope": "locale",
+      "source": "workspaces/decisions/README.md",
+      "target": "docs/decisions/README.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "768d44a818b68669c03c724f2157e0b3f3aeb2e60857c530a6014883fa11dd64"
+      }
+    },
+    {
+      "id": "seed:docs/harness/evolution/INDEX.md",
+      "kind": "seed",
+      "scope": "locale",
+      "source": "workspaces/harness/evolution/INDEX.md",
+      "target": "docs/harness/evolution/INDEX.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "c1560c1a70dcbe69883f55f7c5f53067a8835be73e642da8ddc059cfb85522c7"
+      }
+    },
+    {
+      "id": "seed:docs/harness/evolution/README.md",
+      "kind": "seed",
+      "scope": "locale",
+      "source": "workspaces/harness/evolution/README.md",
+      "target": "docs/harness/evolution/README.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "2d0a8c003bb3b4af6854745d9c13dc645248323d16f0a9b82d165a94db92ff47"
+      }
+    },
+    {
+      "id": "seed:docs/journal/INDEX.md",
+      "kind": "seed",
+      "scope": "locale",
+      "source": "workspaces/journal/INDEX.md",
+      "target": "docs/journal/INDEX.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "432a5d3c2aa6484168d5573b015ce5d1ef347ac6f1e4419b58cb2ab00e30aa86"
+      }
+    },
+    {
+      "id": "seed:docs/journal/README.md",
+      "kind": "seed",
+      "scope": "locale",
+      "source": "workspaces/journal/README.md",
+      "target": "docs/journal/README.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "57198bae4329c44de782574bdd66e3481eb45a0c047c79931a60ef292c5316a9"
+      }
+    },
+    {
+      "id": "seed:docs/operations/INDEX.md",
+      "kind": "seed",
+      "scope": "locale",
+      "source": "workspaces/operations/INDEX.md",
+      "target": "docs/operations/INDEX.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "ceb4f243e027df6602750c0a7e620ebc8571970906e4adde80ac847a384e2b7c"
+      }
+    },
+    {
+      "id": "seed:docs/operations/README.md",
+      "kind": "seed",
+      "scope": "locale",
+      "source": "workspaces/operations/README.md",
+      "target": "docs/operations/README.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "c4639dbb0a3c47321bcda962d32c6b0a561d06d8f5fdbc14aa0cae5e45f88ccb"
+      }
+    },
+    {
+      "id": "seed:docs/plans/INDEX.md",
+      "kind": "seed",
+      "scope": "locale",
+      "source": "workspaces/plans/INDEX.md",
+      "target": "docs/plans/INDEX.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "3a80d62ce48c833313626f4cd7cc5f2d9faf49410a173e5fcf45c836f4835346"
+      }
+    },
+    {
+      "id": "seed:docs/plans/README.md",
+      "kind": "seed",
+      "scope": "locale",
+      "source": "workspaces/plans/README.md",
+      "target": "docs/plans/README.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "05b339ef7f85847967f49d029f2df7b474c831dfb8911462b8c7ec8f9363b1b9"
+      }
+    },
+    {
+      "id": "seed:docs/reviews/INDEX.md",
+      "kind": "seed",
+      "scope": "locale",
+      "source": "workspaces/reviews/INDEX.md",
+      "target": "docs/reviews/INDEX.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "a8c79fd7773742e76224c4f686674c1efbbb685ed7e6950c787154063f585d31"
+      }
+    },
+    {
+      "id": "seed:docs/reviews/README.md",
+      "kind": "seed",
+      "scope": "locale",
+      "source": "workspaces/reviews/README.md",
+      "target": "docs/reviews/README.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "5ad2953df0a18af1e2f06b89b4b48c5f6979c9c9e481d1081e95cc9d87ec0175"
+      }
+    },
+    {
+      "id": "seed:docs/scenarios/INDEX.md",
+      "kind": "seed",
+      "scope": "locale",
+      "source": "workspaces/scenarios/INDEX.md",
+      "target": "docs/scenarios/INDEX.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "960fbf1819664508ff569b673030bbc2cb5adfbaec8bd3c8a62d711fe613f688"
+      }
+    },
+    {
+      "id": "seed:docs/scenarios/README.md",
+      "kind": "seed",
+      "scope": "locale",
+      "source": "workspaces/scenarios/README.md",
+      "target": "docs/scenarios/README.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "8b276696d3aee3e2ea965514b5b392a980960c9bacc720ae3a786895e31e7f4b"
+      }
+    },
+    {
+      "id": "seed:docs/specs/INDEX.md",
+      "kind": "seed",
+      "scope": "locale",
+      "source": "workspaces/specs/INDEX.md",
+      "target": "docs/specs/INDEX.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "034dfa3b8399db28d3fc3162659413a62f30867443bce1fc4e78ae95bb86f9fc"
+      }
+    },
+    {
+      "id": "seed:docs/specs/README.md",
+      "kind": "seed",
+      "scope": "locale",
+      "source": "workspaces/specs/README.md",
+      "target": "docs/specs/README.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "24f2d4d96eb1be370726eb7355c9df85ae8a07664dac46e15efb35a946a556af"
       }
     },
     {
@@ -102,7 +322,7 @@
       "target": "internal/validate_harness.py",
       "mode": "0755",
       "digests": {
-        "common": "9fb08a6286b98a642eaec845da1dbf618266f35bad8f4fa0827fe4b790c42ecc"
+        "common": "a34ca2c4822b7e94340b0a11811c66b7faee1cfa88f5ddb462e4373a7b7d3c56"
       }
     },
     {
@@ -113,7 +333,7 @@
       "target": "skills/autogo-bug-report/SKILL.md",
       "mode": "0644",
       "digests": {
-        "zh-CN": "fd3f295522383ab09351c1df261fc90af537579b5fd5151badaafce50f6c227f"
+        "zh-CN": "efe19bdcb28562a6649120051a73fb306a30b166dbf23c80a37980d2229e2cd6"
       }
     },
     {
@@ -223,7 +443,7 @@
       "target": "skills/autogo-harness-init/SKILL.md",
       "mode": "0644",
       "digests": {
-        "zh-CN": "7ce23ddce16234872a3cf6b5982d69ae77879d3677d5766b7186a8295da02165"
+        "zh-CN": "ea2356c78d6be0e6afc7dfad95e6d9719147376b22e00bb67d0e2c4044df244d"
       }
     },
     {
@@ -300,7 +520,7 @@
       "target": "skills/autogo-spec-write/SKILL.md",
       "mode": "0644",
       "digests": {
-        "zh-CN": "92eae453bc2ce6083859d3169fcef63ef17b6d845e87e3834449d3d1aae19f70"
+        "zh-CN": "14ee21b3a1092b24efeb674628fc4508a673edc6c990d4a5dfe09589d8367331"
       }
     },
     {

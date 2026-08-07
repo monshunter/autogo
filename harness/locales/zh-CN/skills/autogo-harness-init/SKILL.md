@@ -1,10 +1,10 @@
 ---
 name: autogo-harness-init
-description: "让已安装完整 Harness 理解真实项目并按需创建组件规则和 docs 工作区；在项目首次使用或结构变化时使用。"
+description: "让已安装完整 Harness 理解真实项目并按需创建项目事实、组件规则和真实任务状态；在项目首次使用或结构变化时使用。"
 ---
 # autogo-harness-init
 ## 目标
-在外部安装器已放入完整通用 Harness 后，由原生 Agent 理解真实项目并按需初始化项目特有事实入口、语义组件规则和 docs 工作区。
+在外部安装器已放入完整通用 Harness 与 docs 工作区骨架后，由原生 Agent 理解真实项目并按需初始化项目特有事实入口、语义组件规则和真实任务状态。
 ## 触发条件
 - 首次在项目中使用已安装 Harness
 - 项目结构、组件或工作方式发生重大变化
@@ -19,7 +19,7 @@ description: "让已安装完整 Harness 理解真实项目并按需创建组件
 - 按需更新根 `{{INSTRUCTIONS_FILE}}` 中项目自有的事实上下文（可参考 `{{AGENT_DIR}}/templates/project/{{INSTRUCTIONS_FILE}}.project-context.md.tmpl`）
 - 项目事实地图和实际命令入口
 - 仅必要的组件 `{{INSTRUCTIONS_FILE}}`
-- 当前阶段真正需要的 docs 工作区 README/INDEX
+- 当前任务需要的具体 docs 制品与索引更新
 - 当前真实目标对应的最小 `PROGRESS.md`，包含 Objective、父 Plan 和至少一个子 Spec
 
 ## 副作用与 Human Gate
@@ -31,14 +31,14 @@ description: "让已安装完整 Harness 理解真实项目并按需创建组件
 3. 从模板提取必要结构，更新根项目指令的项目自有上下文；不要改写安装器托管治理区块
 4. 识别独立语义组件及其特殊约束
 5. 只有存在真实增量规则时才创建局部项目指令
-6. 只有当前任务需要时才创建 docs 工作区
+6. 复用已初始化的 docs 工作区，只创建当前任务真正需要的具体制品并更新索引
 7. 不创建根 ./harness、Runtime、Work CRUD 或强制 Workgraph
 8. 运行可选 `{{AGENT_DIR}}/internal/validate_harness.py` 检查结构
 9. 记录初始化假设、当前 ready Spec 和仍需用户确认的项目语义
 
 ## 验证与完成
 - 重复执行幂等且不复制父规则
-- 没有大量空目录和占位任务
+- 没有占位任务或虚构项目事实
 - 新建组件规则与真实边界对应
 - 当前工作可从 Progress 恢复并进入唯一 ready Spec
 - 用户无需学习任何 Harness 命令

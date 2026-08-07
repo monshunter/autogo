@@ -11,6 +11,7 @@ TEMP_DIR := $(REPO_DIR)/temp
 ACCEPTANCE_HOME := $(TEMP_DIR)/autogo-home
 ACCEPTANCE_BIN := $(TEMP_DIR)/go-bin
 ACCEPTANCE_PATH := PATH="$(ACCEPTANCE_BIN):$$PATH" AUTOGO_HOME="$(ACCEPTANCE_HOME)"
+DOC_WORKSPACES := architecture bugs decisions harness/evolution journal operations plans reviews scenarios specs
 
 .PHONY: build cross-build install resource-check format-check test race vet acceptance manifest-check verify clean-build clean-temp prepare-temp
 
@@ -81,6 +82,11 @@ acceptance: prepare-temp
 	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i --agent claude-code claude-project
 	cd "$(TEMP_DIR)" && test -f codex-project/AGENTS.md && test -f codex-project/docs/AGENTS.md
 	cd "$(TEMP_DIR)" && test -f claude-project/CLAUDE.md && test -f claude-project/docs/CLAUDE.md
+	cd "$(TEMP_DIR)" && for workspace in $(DOC_WORKSPACES); do test -f "codex-project/docs/$$workspace/README.md" && test -f "codex-project/docs/$$workspace/INDEX.md"; done
+	cd "$(TEMP_DIR)" && for workspace in $(DOC_WORKSPACES); do test -f "claude-project/docs/$$workspace/README.md" && test -f "claude-project/docs/$$workspace/INDEX.md"; done
+	cd "$(TEMP_DIR)" && test "$$(find codex-project/docs -mindepth 2 -type f \( -name README.md -o -name INDEX.md \) | wc -l | tr -d ' ')" = 20
+	cd "$(TEMP_DIR)" && test "$$(find claude-project/docs -mindepth 2 -type f \( -name README.md -o -name INDEX.md \) | wc -l | tr -d ' ')" = 20
+	cd "$(TEMP_DIR)" && test ! -e codex-project/PROGRESS.md && test ! -e codex-project/WORKGRAPH.yaml && test ! -e codex-project/docs/specs/SPEC-001.md
 	cd "$(TEMP_DIR)" && test ! -e codex-project/.claude && test ! -e claude-project/.agents
 	cd "$(TEMP_DIR)" && test -f codex-project/.autogo/manifests/codex.json
 	cd "$(TEMP_DIR)" && test -f claude-project/.autogo/manifests/claude-code.json
@@ -111,8 +117,10 @@ acceptance: prepare-temp
 	cd "$(TEMP_DIR)" && ! grep -R -E -q '/(continue|evo)([^[:alnum:]_-]|$$)' codex-project/.agents claude-project/.claude
 	cd "$(TEMP_DIR)" && ! grep -R -F -q '.agents/' claude-project/.claude
 	cd "$(TEMP_DIR)" && ! grep -R -F -q '.claude/' codex-project/.agents
+	cd "$(TEMP_DIR)" && printf '%s\n' '# Project-owned Specs rules' > codex-project/docs/specs/README.md
 	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i codex-project
 	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i --agent claude-code claude-project
+	cd "$(TEMP_DIR)" && grep -qx '# Project-owned Specs rules' codex-project/docs/specs/README.md
 	cd "$(TEMP_DIR)" && if command -v python3 >/dev/null 2>&1; then python3 codex-project/.agents/internal/validate_harness.py --root codex-project --strict; fi
 	cd "$(TEMP_DIR)" && if command -v python3 >/dev/null 2>&1; then python3 claude-project/.claude/internal/validate_harness.py --root claude-project --strict; fi
 	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i coexist-project

@@ -26,6 +26,7 @@ const (
 
 type Asset = model.Asset
 type Block = model.Block
+type Seed = model.Seed
 
 const (
 	ModeFile       = model.ModeFile
@@ -38,6 +39,7 @@ type Catalog struct {
 	Digest   string
 	files    []Asset
 	blocks   []Block
+	seeds    []Seed
 }
 
 func (c Catalog) Files() []Asset {
@@ -46,6 +48,10 @@ func (c Catalog) Files() []Asset {
 
 func (c Catalog) Blocks() []Block {
 	return append([]Block(nil), c.blocks...)
+}
+
+func (c Catalog) Seeds() []Seed {
+	return append([]Seed(nil), c.seeds...)
 }
 
 type packManifest struct {
@@ -111,6 +117,9 @@ func Load(root, requestedLocale string) (Catalog, error) {
 		case "file":
 			modeValue, _ := strconv.ParseUint(entry.Mode, 8, 32)
 			catalog.files = append(catalog.files, Asset{ID: entry.ID, Path: entry.Target, Content: string(content), Mode: fs.FileMode(modeValue)})
+		case "seed":
+			modeValue, _ := strconv.ParseUint(entry.Mode, 8, 32)
+			catalog.seeds = append(catalog.seeds, Seed{ID: entry.ID, Path: entry.Target, Content: string(content), Mode: fs.FileMode(modeValue)})
 		case "block":
 			catalog.blocks = append(catalog.blocks, Block{ID: entry.ID, Path: entry.Target, Name: entry.Name, Content: string(content)})
 		}
@@ -254,11 +263,14 @@ func validateEntry(entry resourceEntry, supportedLocales []string, seenIDs, seen
 	}
 	key := entry.Target
 	switch entry.Kind {
-	case "file":
+	case "file", "seed":
 		if entry.Name != "" {
-			return errors.New("file name must be empty")
+			return fmt.Errorf("%s name must be empty", entry.Kind)
 		}
-		if entry.Mode != "0644" && entry.Mode != "0755" {
+		if entry.Kind == "seed" && !strings.HasPrefix(entry.Target, "docs/") {
+			return errors.New("seed target must be below docs/")
+		}
+		if entry.Mode != "0644" && (entry.Kind != "file" || entry.Mode != "0755") {
 			return fmt.Errorf("unsupported file mode %q", entry.Mode)
 		}
 	case "block":

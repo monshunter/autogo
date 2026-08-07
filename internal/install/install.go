@@ -113,6 +113,31 @@ func renderCatalog(adapter agent.Adapter, catalog resources.Catalog) ([]rendered
 	return files, blocks, nil
 }
 
+func renderProjectSeeds(catalog resources.Catalog) ([]renderedFile, error) {
+	seeds := catalog.Seeds()
+	files := make([]renderedFile, 0, len(seeds))
+	seen := make(map[string]struct{}, len(seeds))
+	for _, seed := range seeds {
+		if strings.Contains(seed.Path, agent.AgentDirToken) || strings.Contains(seed.Path, agent.InstructionsToken) ||
+			strings.Contains(seed.Content, agent.AgentDirToken) || strings.Contains(seed.Content, agent.InstructionsToken) {
+			return nil, fmt.Errorf("project seed %s must be agent-neutral", seed.ID)
+		}
+		relative := filepath.ToSlash(filepath.FromSlash(seed.Path))
+		if err := safefs.ValidateRelative(relative); err != nil {
+			return nil, fmt.Errorf("project seed %s: %w", seed.ID, err)
+		}
+		if !strings.HasPrefix(relative, "docs/") {
+			return nil, fmt.Errorf("project seed %s must be below docs/: %s", seed.ID, relative)
+		}
+		if _, exists := seen[relative]; exists {
+			return nil, fmt.Errorf("duplicate rendered project seed path: %s", relative)
+		}
+		seen[relative] = struct{}{}
+		files = append(files, renderedFile{relative: relative, data: []byte(seed.Content), mode: seed.Mode})
+	}
+	return files, nil
+}
+
 func Install(options Options) (report Report, returnedError error) {
 	adapter, err := agent.Resolve(options.Agent)
 	if err != nil {
@@ -130,6 +155,10 @@ func Install(options Options) (report Report, returnedError error) {
 		return report, err
 	}
 	files, blocks, err := renderCatalog(adapter, catalog)
+	if err != nil {
+		return report, err
+	}
+	seeds, err := renderProjectSeeds(catalog)
 	if err != nil {
 		return report, err
 	}
@@ -160,6 +189,11 @@ func Install(options Options) (report Report, returnedError error) {
 	}
 	for _, block := range blocks {
 		if _, err := safefs.Resolve(root, block.relative); err != nil {
+			return report, err
+		}
+	}
+	for _, seed := range seeds {
+		if _, err := safefs.Resolve(root, seed.relative); err != nil {
 			return report, err
 		}
 	}
@@ -232,6 +266,30 @@ func Install(options Options) (report Report, returnedError error) {
 				return report, err
 			}
 		}
+	}
+
+	for _, seed := range seeds {
+		path, err := safefs.Resolve(root, seed.relative)
+		if err != nil {
+			return report, err
+		}
+		info, err := os.Lstat(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			if !options.DryRun {
+				if err := tx.write(seed.relative, seed.data, seed.mode); err != nil {
+					return report, err
+				}
+			}
+			report.Created = append(report.Created, seed.relative)
+			continue
+		}
+		if err != nil {
+			return report, err
+		}
+		if !info.Mode().IsRegular() {
+			return report, fmt.Errorf("project seed path is not a regular file: %s", seed.relative)
+		}
+		report.Unchanged = append(report.Unchanged, seed.relative)
 	}
 
 	currentPaths := make(map[string]struct{}, len(files))
