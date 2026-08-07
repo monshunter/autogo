@@ -14,7 +14,7 @@ updated_at: 2026-08-07
 
 本文定义 AutoGo v0.3.0 的命令行合同、Agent 适配、安装生命周期、外置资源包、语言边界、迁移与验收标准，同时保留 Personal Agent Harness 的治理树、风险工作流、Skill 契约、渐进式项目状态和 docs 孪生工作域。
 
-v0.2.0 已把 Python 发行安装器改为 Go CLI，并统一 Codex 与 Claude Code 安装。v0.3.0 将 Harness 材料从 Go raw string 中移出，作为版本化资源包安装到 `~/.autogo`；运行时显式加载并验证资源包。当前 MVP 默认且仅发行 `zh-CN`，英文翻译不属于本版本交付。
+v0.2.0 已把 Python 发行安装器改为 Go CLI，并统一 Codex 与 Claude Code 安装。v0.3.0 将 Harness 材料从 Go raw string 中移出，作为独立资源包整体安装到 `~/.autogo/harness`；运行时显式加载并验证资源包。当前 MVP 默认且仅发行 `zh-CN`，英文翻译不属于本版本交付。
 
 核心定位：
 
@@ -76,7 +76,7 @@ v0.1.1 已完成第二控制面的移除。v0.3.0 不改变这一运行模型，
 9. 确定性工具只处理机械问题，不能拥有策略和编排权；
 10. 体系可安全安装到已有项目，保留用户内容和本地修改；
 11. 默认安装 Codex 适配，用户可显式选择 Claude Code，同一项目允许二者共存；
-12. Harness 材料作为版本化资源包独立于 Go 源码维护，运行时从已安装目录加载并严格校验；
+12. Harness 材料作为独立资源包在 Go 源码外维护，运行时从固定安装目录加载并严格校验；
 13. 语言是资源包内的一级路由维度，MVP 默认且仅支持 `zh-CN`，结构允许后续增加 `en-US`；
 14. 支持 macOS 和 Linux，不维护 Windows 安装路径。
 
@@ -195,14 +195,16 @@ Harness 增强原生 Agent，不复制其控制循环。Agent 决定做什么、
 make install
 ```
 
-默认安装根为 `~/.autogo`：二进制写入 `~/.autogo/bin/autogo`，Harness pack 写入 `~/.autogo/packs/core/<version>/`，`active.json` 指向当前 pack。可以分别覆盖全局安装根或二进制目录：
+二进制默认写入 `go env GOBIN`；当 `GOBIN` 为空时写入第一个 `GOPATH` 的 `bin/autogo`。Harness pack 固定写入 `~/.autogo/harness/`。可以分别覆盖资源安装根或二进制目录：
 
 ```bash
 make install AUTOGO_HOME=/path/to/autogo-home
 make install BINDIR=/usr/local/bin
 ```
 
-`make install` 校验源码资源包，将其复制到版本目录，原子更新 active pointer，最后发布二进制。它不修改 `PATH` 或 Shell 配置；用户必须自行保证 `~/.autogo/bin` 或自定义 `BINDIR` 位于 `PATH`。
+`make install` 校验源码资源包，完整暂存后整体替换 `AUTOGO_HOME/harness/`，最后发布二进制。安装不保留多版本目录或激活指针，也不修改 `PATH` 或 Shell 配置；用户必须自行保证 Go binary 路径或自定义 `BINDIR` 位于 `PATH`。
+
+从旧布局升级时，默认安装必须移除 AutoGo 管理的 `AUTOGO_HOME/bin/autogo` 与 `AUTOGO_HOME/packs/`。如果调用者显式将 `BINDIR` 设为 `AUTOGO_HOME/bin`，则该目录是当前发布目标，不得作为旧布局删除。
 
 支持平台为 macOS 和 Linux。项目不提供 Windows 二进制合同、PowerShell 脚本或 Windows 验收。
 
@@ -235,13 +237,13 @@ Harness 语言通过全局参数选择：
 
 省略时默认 `zh-CN`，别名 `zh` 规范化为 `zh-CN`。中文 MVP 的 pack 只声明 `zh-CN`；`en-US` 必须以非零状态明确拒绝，不得静默回退。CLI 不根据操作系统 locale 自动切换语言。
 
-开发和调试可以使用 `--resource-root DIR` 显式加载未安装的 pack。正常运行优先使用该参数，其次使用 `AUTOGO_RESOURCE_ROOT`，否则从 `AUTOGO_HOME`（默认 `~/.autogo`）解析 `packs/core/active.json`。资源根不存在、pack Manifest 无效、哈希不匹配、包含 symlink 或 locale 不可用时，在创建目标项目前失败。
+开发和调试可以使用 `--resource-root DIR` 显式加载未安装的 pack。正常运行优先使用该参数，其次使用 `AUTOGO_RESOURCE_ROOT`，否则加载 `AUTOGO_HOME/harness`（`AUTOGO_HOME` 默认 `~/.autogo`）。资源根不存在、pack Manifest 无效、哈希不匹配、包含 symlink 或 locale 不可用时，在创建目标项目前失败。
 
 安装和更新同时支持 `--dry-run`、`--force` 与 `--no-migrate-legacy`。
 
 ### 7.3 AutoGo 负责的工作
 
-1. 发现、加载并校验所选语言的 active Harness pack；
+1. 从固定资源根加载并校验所选语言的 Harness pack；
 2. 根据 Agent 适配器选择目标路径和治理文件名；
 3. 安全插入根和 docs 治理区块；
 4. 安装 20 个完整 Skill、工作流说明、模板和可选辅助；
@@ -627,7 +629,7 @@ harness/
 - Agent Adapter、事务安装、备份、冲突、本地修改保护和旧版本迁移继续由 Go 负责；
 - 未显式指定 `--resource-root` 时，运行路径不得读取仓库 `harness/`、`VERSION` 或其他源码文件；不得保留编译期资源 fallback。
 
-`make install` 必须把 binary 和 pack 一起发布到 `AUTOGO_HOME`。从 `temp/` 运行的验收只能通过隔离安装根读取 pack；显式 `--resource-root` 只用于单独的开发调试用例。
+`make install` 必须把 binary 发布到 Go binary 路径或显式 `BINDIR`，并把 pack 整体替换到 `AUTOGO_HOME/harness`。从 `temp/` 运行的验收只能通过隔离安装根读取 pack；显式 `--resource-root` 只用于单独的开发调试用例。
 
 ---
 
@@ -706,12 +708,13 @@ Agent 宣称任务完成前必须：
 
 ### 20.1 CLI 与平台
 
-- `make install` 默认写入 `~/.autogo/bin/autogo` 与 `~/.autogo/packs/core/<version>/`，`AUTOGO_HOME` 和 `BINDIR` 可以覆盖；
-- 安装过程原子发布 active pack，不修改 `PATH` 或 Shell 配置；
+- `make install` 默认把 binary 写入 `go env GOBIN` 或首个 `GOPATH/bin`，把 Harness pack 写入 `~/.autogo/harness/`，`AUTOGO_HOME` 和 `BINDIR` 可以覆盖；
+- 每次安装完整暂存并整体替换 Harness 目录，不保留多版本或激活指针，不修改 `PATH` 或 Shell 配置；
+- 从旧布局升级时清理 `AUTOGO_HOME/bin/autogo` 和 `AUTOGO_HOME/packs/`，显式指向 `AUTOGO_HOME/bin` 的 `BINDIR` 除外；
 - `autogo -i|--install [target]` 可用，`target` 默认当前目录；
 - `-a|--agent` 默认 `codex`，显式 `claude-code` 可用，未知 Agent 拒绝执行；
 - `--lang` 默认 `zh-CN`，`zh` 可规范化，中文 MVP 对 `en-US` 明确拒绝；
-- `--resource-root` 可用于调试；正常运行从 `AUTOGO_HOME` 的 active pack 加载，资源缺失或损坏时在目标写入前 fail closed；
+- `--resource-root` 可用于调试；正常运行从 `AUTOGO_HOME/harness` 加载，资源缺失或损坏时在目标写入前 fail closed；
 - Linux 与 macOS 的 amd64/arm64 构建通过；运行验收以当前宿主为准，发行物和现行文档不包含 Windows 支持入口。
 
 ### 20.2 首次安装与共存
@@ -748,15 +751,15 @@ Agent 宣称任务完成前必须：
 - Go 源码不包含 Skill、模板、治理区块、工作流或辅助脚本正文；
 - `harness/pack.json` 可枚举 44 个文件资源和 3 个托管区块，不缺项、不重复，并校验模式和 SHA-256；
 - `harness/locales/zh-CN/` 完整存在，`common/` 只保存不需要翻译的资源，当前不发布 `en-US`；
-- 安装后的二进制只读取 `AUTOGO_HOME` active pack，不读取仓库 `harness/`、`VERSION` 或其他源码文件；
+- 安装后的二进制只读取 `AUTOGO_HOME/harness`，不读取仓库 `harness/`、`VERSION` 或其他源码文件；
 - pack Manifest、资源哈希、路径、symlink 或 locale 无效时拒绝执行，且不创建目标项目；
 - 项目 Manifest schema 2 记录 pack/version/locale/catalog digest，旧 schema 1 可安全升级；
-- 在项目根目录构建并安装待验收 binary/pack 后，从 `temp/` 作为当前工作目录、仅通过 `PATH` 调用 `autogo`，仍可完成安装和重复更新；
+- 在项目根目录构建并安装待验收 binary/pack 后，从 `temp/` 作为当前工作目录、仅通过 `PATH` 调用 `autogo`，仍可完成安装和重复更新；重复 `make install` 必须清除旧 Harness 目录中的陈旧资源；
 - 安装和更新在没有 Python 的环境中可运行；三项辅助脚本的 Python 依赖只在脚本被调用时出现。
 
 ### 20.6 temp 验收边界
 
-`temp/` 承载隔离的 `autogo-home/` 和端到端验收目标项目。验收必须先以 `AUTOGO_HOME=temp/autogo-home` 执行真实 `make install`，再进入 `temp/` 通过 `PATH` 调用该 binary，检查 active pack、生成目录、文件内容、Manifest、幂等更新、中文 locale 和两种 Agent 共存结果。除显式 `--resource-root` 调试用例外，不得读取仓库资源；不得在 `temp/` 中复制项目源码、执行 Go 编译或放置模块/构建缓存。
+`temp/` 承载隔离的 `autogo-home/`、`go-bin/` 和端到端验收目标项目。验收必须以 `AUTOGO_HOME=temp/autogo-home BINDIR=temp/go-bin` 执行真实 `make install`，再进入 `temp/` 通过 `PATH` 调用该 binary，检查固定 Harness 目录的整体替换、生成目录、文件内容、Manifest、幂等更新、中文 locale 和两种 Agent 共存结果。除显式 `--resource-root` 调试用例外，不得读取仓库资源；不得在 `temp/` 中复制项目源码、执行 Go 编译或放置模块/构建缓存。
 
 Go 单元测试、竞态检查、静态检查、Linux/macOS 交叉构建和文件清单检查在项目根目录正常执行。跨平台运行结果只按实际执行的宿主声明；任何未执行项必须明确标记，不能记录为 PASS。端到端验收结束后保留 `temp/autogo-home/`、`temp/codex-project/`、`temp/claude-project/` 与 `temp/coexist-project/`，作为可直接检查的安装与生成结果。
 

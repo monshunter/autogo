@@ -1,17 +1,17 @@
 REPO_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 BINARY := autogo
 AUTOGO_HOME ?= $(HOME)/.autogo
-BINDIR ?= $(AUTOGO_HOME)/bin
-PACK_NAME := core
+GO_INSTALL_BIN := $(shell gobin="$$(go env GOBIN)"; if test -n "$$gobin"; then printf '%s\n' "$$gobin"; else gopath="$$(go env GOPATH)"; printf '%s\n' "$${gopath%%:*}/bin"; fi)
+BINDIR ?= $(GO_INSTALL_BIN)
 PACK_VERSION := $(shell cat VERSION)
 PACK_SOURCE := $(REPO_DIR)/harness
-PACK_BASE := $(AUTOGO_HOME)/packs/$(PACK_NAME)
-PACK_DIR := $(PACK_BASE)/$(PACK_VERSION)
+HARNESS_DIR := $(AUTOGO_HOME)/harness
 BUILD_DIR := $(REPO_DIR)/bin
 DIST_DIR := $(REPO_DIR)/dist
 TEMP_DIR := $(REPO_DIR)/temp
 ACCEPTANCE_HOME := $(TEMP_DIR)/autogo-home
-ACCEPTANCE_PATH := PATH="$(ACCEPTANCE_HOME)/bin:$$PATH" AUTOGO_HOME="$(ACCEPTANCE_HOME)"
+ACCEPTANCE_BIN := $(TEMP_DIR)/go-bin
+ACCEPTANCE_PATH := PATH="$(ACCEPTANCE_BIN):$$PATH" AUTOGO_HOME="$(ACCEPTANCE_HOME)"
 
 .PHONY: build cross-build install resource-check format-check test race vet acceptance manifest-check verify clean-build clean-temp prepare-temp
 
@@ -28,17 +28,24 @@ cross-build:
 
 install: resource-check
 	test -n "$(AUTOGO_HOME)" && test "$(AUTOGO_HOME)" != "/"
-	test -n "$(PACK_DIR)" && test "$(PACK_DIR)" != "/"
-	mkdir -p "$(BINDIR)" "$(PACK_BASE)"
-	go build -o "$(BINDIR)/.$(BINARY).tmp" ./cmd/autogo
-	pack_stage="$$(mktemp -d "$(PACK_BASE)/.$(PACK_VERSION).XXXXXX")"; \
-		cp -R "$(PACK_SOURCE)/." "$$pack_stage/"; \
-		rm -rf "$(PACK_DIR)"; \
-		mv "$$pack_stage" "$(PACK_DIR)"
-	active_stage="$$(mktemp "$(PACK_BASE)/.active.XXXXXX")"; \
-		printf '{\n  "version": "$(PACK_VERSION)"\n}\n' > "$$active_stage"; \
-		mv "$$active_stage" "$(PACK_BASE)/active.json"
-	mv "$(BINDIR)/.$(BINARY).tmp" "$(BINDIR)/$(BINARY)"
+	test -n "$(HARNESS_DIR)" && test "$(HARNESS_DIR)" != "/"
+	test -n "$(BINDIR)" && test "$(BINDIR)" != "/"
+	mkdir -p "$(BINDIR)" "$(AUTOGO_HOME)"
+	set -eu; \
+		binary_stage="$(BINDIR)/.$(BINARY).tmp"; \
+		harness_stage="$$(mktemp -d "$(AUTOGO_HOME)/.harness.XXXXXX")"; \
+		trap 'rm -rf "$$harness_stage" "$$binary_stage"' EXIT HUP INT TERM; \
+		go build -o "$$binary_stage" ./cmd/autogo; \
+		cp -R "$(PACK_SOURCE)/." "$$harness_stage/"; \
+		if test "$(BINDIR)" != "$(AUTOGO_HOME)/bin"; then \
+			rm -f "$(AUTOGO_HOME)/bin/$(BINARY)" "$(AUTOGO_HOME)/bin/.$(BINARY).tmp"; \
+			rmdir "$(AUTOGO_HOME)/bin" 2>/dev/null || true; \
+		fi; \
+		rm -rf "$(AUTOGO_HOME)/packs"; \
+		rm -rf "$(HARNESS_DIR)"; \
+		mv "$$harness_stage" "$(HARNESS_DIR)"; \
+		mv "$$binary_stage" "$(BINDIR)/$(BINARY)"; \
+		trap - EXIT HUP INT TERM
 
 resource-check:
 	go test -count=1 ./internal/resources
@@ -59,12 +66,17 @@ prepare-temp:
 	mkdir -p "$(TEMP_DIR)"
 
 acceptance: prepare-temp
-	cd "$(TEMP_DIR)" && rm -rf autogo-home codex-project claude-project coexist-project dry-run-project invalid-project gocache gomodcache tmp
-	$(MAKE) install AUTOGO_HOME="$(ACCEPTANCE_HOME)"
-	$(MAKE) install AUTOGO_HOME="$(ACCEPTANCE_HOME)"
-	cd "$(TEMP_DIR)" && test -x autogo-home/bin/autogo
-	cd "$(TEMP_DIR)" && test -f autogo-home/packs/core/$(PACK_VERSION)/pack.json
-	cd "$(TEMP_DIR)" && grep -q '"version": "$(PACK_VERSION)"' autogo-home/packs/core/active.json
+	cd "$(TEMP_DIR)" && rm -rf autogo-home go-bin codex-project claude-project coexist-project dry-run-project invalid-project gocache gomodcache tmp
+	mkdir -p "$(ACCEPTANCE_HOME)/bin" "$(ACCEPTANCE_HOME)/packs/core/0.2.0"
+	touch "$(ACCEPTANCE_HOME)/bin/autogo" "$(ACCEPTANCE_HOME)/packs/core/0.2.0/pack.json"
+	$(MAKE) install AUTOGO_HOME="$(ACCEPTANCE_HOME)" BINDIR="$(ACCEPTANCE_BIN)"
+	touch "$(ACCEPTANCE_HOME)/harness/stale-resource"
+	$(MAKE) install AUTOGO_HOME="$(ACCEPTANCE_HOME)" BINDIR="$(ACCEPTANCE_BIN)"
+	cd "$(TEMP_DIR)" && test -x go-bin/autogo
+	cd "$(TEMP_DIR)" && test -f autogo-home/harness/pack.json
+	cd "$(TEMP_DIR)" && grep -q '"version": "$(PACK_VERSION)"' autogo-home/harness/pack.json
+	cd "$(TEMP_DIR)" && test ! -e autogo-home/harness/stale-resource
+	cd "$(TEMP_DIR)" && test ! -e autogo-home/bin && test ! -e autogo-home/packs
 	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo --version
 	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo --lang zh-CN --install --target codex-project
 	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i --agent claude-code claude-project
@@ -109,9 +121,9 @@ acceptance: prepare-temp
 	cd "$(TEMP_DIR)" && test ! -e dry-run-project
 	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i --dry-run dry-run-project
 	cd "$(TEMP_DIR)" && test ! -e dry-run-project
-	cd "$(TEMP_DIR)" && ! env AUTOGO_HOME="$(TEMP_DIR)/missing-home" PATH="$(ACCEPTANCE_HOME)/bin:$$PATH" autogo -i --dry-run invalid-project
+	cd "$(TEMP_DIR)" && ! env AUTOGO_HOME="$(TEMP_DIR)/missing-home" PATH="$(ACCEPTANCE_BIN):$$PATH" autogo -i --dry-run invalid-project
 	cd "$(TEMP_DIR)" && ! env $(ACCEPTANCE_PATH) autogo -i --lang en-US invalid-project
-	cd "$(TEMP_DIR)" && env PATH="$(ACCEPTANCE_HOME)/bin:$$PATH" autogo -i --resource-root "$(PACK_SOURCE)" --dry-run dry-run-project
+	cd "$(TEMP_DIR)" && env PATH="$(ACCEPTANCE_BIN):$$PATH" autogo -i --resource-root "$(PACK_SOURCE)" --dry-run dry-run-project
 	cd "$(TEMP_DIR)" && ! env $(ACCEPTANCE_PATH) autogo -i --agent cursor invalid-project
 
 manifest-check:
@@ -124,4 +136,4 @@ clean-build:
 	rm -rf "$(BUILD_DIR)" "$(DIST_DIR)"
 
 clean-temp: prepare-temp
-	cd "$(TEMP_DIR)" && rm -rf autogo-home codex-project claude-project coexist-project dry-run-project invalid-project gocache gomodcache tmp
+	cd "$(TEMP_DIR)" && rm -rf autogo-home go-bin codex-project claude-project coexist-project dry-run-project invalid-project gocache gomodcache tmp

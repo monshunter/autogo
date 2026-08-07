@@ -1,7 +1,6 @@
 package resources
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -194,17 +193,8 @@ func TestLoadRejectsCorruptAndSymlinkedResources(t *testing.T) {
 
 func TestResolveInstalledPackRoot(t *testing.T) {
 	home := t.TempDir()
-	installed := filepath.Join(home, "packs", PackName, testCatalog.PackVersion)
+	installed := filepath.Join(home, "harness")
 	copyDirectory(t, testPackRoot(t), installed)
-	active := activePack{Version: testCatalog.PackVersion}
-	data, err := json.MarshalIndent(active, "", "  ")
-	if err != nil {
-		t.Fatal(err)
-	}
-	activePath := filepath.Join(home, "packs", PackName, "active.json")
-	if err := os.WriteFile(activePath, append(data, '\n'), 0o644); err != nil {
-		t.Fatal(err)
-	}
 	t.Setenv(ResourceRootEnvironment, "")
 	t.Setenv(HomeEnvironment, home)
 	resolved, err := ResolveRoot("")

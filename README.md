@@ -7,7 +7,7 @@ AutoGo 只负责安装、更新和迁移 Harness。它不接管 Agent 的计划�
 v0.3.0 的主要变化：
 
 - Skills、模板、治理区块、工作流和辅助脚本从 Go raw string 迁移到独立 `harness/` 资源包；
-- `make install` 默认把二进制和版本化资源包安装到 `~/.autogo/`，运行时从 active pack 加载；
+- `make install` 把二进制安装到 Go 的 binary 路径，并将完整资源包整体替换到 `~/.autogo/harness/`；
 - `--lang` 是全局 Harness 语言参数，MVP 默认且仅发行 `zh-CN`，英文翻译留待 MVP 完成后；
 - 二进制版本、Harness 版本和资源 catalog digest 分别记录，不再把资源内容绑定到 Go 编译；
 - 默认适配 Codex，也可以通过参数选择 Claude Code；
@@ -24,20 +24,20 @@ v0.3.0 的主要变化：
 make install
 ```
 
-默认安装结构：
+默认安装位置：
 
 ```text
+$(go env GOBIN)/autogo
+# 如果 GOBIN 为空，则为 $(go env GOPATH)/bin/autogo
+
 ~/.autogo/
-├── bin/autogo
-└── packs/core/
-    ├── active.json
-    └── 0.3.0/
-        ├── pack.json
-        ├── common/
-        └── locales/zh-CN/
+└── harness/
+    ├── pack.json
+    ├── common/
+    └── locales/zh-CN/
 ```
 
-可以覆盖全局安装根或仅覆盖二进制目录：
+可以覆盖资源安装根或二进制目录：
 
 ```bash
 make install AUTOGO_HOME=/path/to/autogo-home
@@ -50,7 +50,7 @@ make install BINDIR=/usr/local/bin
 command -v autogo
 ```
 
-如果没有输出，请自行把 `~/.autogo/bin` 或自定义 `BINDIR` 加入 `PATH`。`make install` 不修改 Shell 配置。
+如果没有输出，请自行把 `go env GOBIN` 指向的目录、`$(go env GOPATH)/bin` 或自定义 `BINDIR` 加入 `PATH`。`make install` 不修改 Shell 配置。
 
 AutoGo 不支持 Windows，也不提供 PowerShell 安装脚本。
 
@@ -101,7 +101,7 @@ autogo --lang zh-CN -i /path/to/project
 autogo --resource-root ./harness --lang zh-CN -i --dry-run /path/to/project
 ```
 
-默认运行时从 `AUTOGO_HOME`（未设置时为 `~/.autogo`）指向的 active pack 加载。资源根缺失、Manifest 无效、文件哈希不匹配或语言不可用时，会在写入目标项目前失败，不使用编译期资源兜底。
+默认运行时从 `AUTOGO_HOME/harness`（`AUTOGO_HOME` 未设置时为 `~/.autogo`）加载。资源根缺失、Manifest 无效、文件哈希不匹配或语言不可用时，会在写入目标项目前失败，不使用编译期资源兜底。
 
 ### 2.1 安全选项
 
@@ -314,9 +314,11 @@ WORKGRAPH.yaml
 
 Harness 材料直接维护在 `harness/`：`pack.json` 声明资源 ID、类型、作用域、目标路径、文件模式与 SHA-256；语言内容位于 `locales/zh-CN/`，三项不需要翻译的 Python 辅助位于 `common/`。语言是资源包内的一级路由维度，不占用 `~/.autogo` 顶层。
 
-`internal/resources/` 只保留资源包解析、locale 规范化、active pack 发现、哈希与路径校验；Agent 适配器只保存目标目录和治理文件名映射。Go 源码不再保存 Skill、模板或治理正文。
+`internal/resources/` 只保留固定资源根解析、资源包加载、locale 规范化、哈希与路径校验；Agent 适配器只保存目标目录和治理文件名映射。Go 源码不再保存 Skill、模板或治理正文。
 
-`make install` 将资源包复制到版本目录并原子更新 `active.json`。安装后的 `autogo` 可以离开源码仓库运行，但必须能读取有效的已安装资源包；资源损坏时 fail closed。
+`make install` 先完整暂存资源包，再整体替换 `~/.autogo/harness/`，不保留多版本目录或激活指针。安装后的 `autogo` 可以离开源码仓库运行，但必须能读取有效的已安装资源包；资源损坏时 fail closed。
+
+从旧布局升级时，默认安装会移除旧的 `~/.autogo/bin/autogo` 和 `~/.autogo/packs/`；如果显式将 `BINDIR` 设为 `AUTOGO_HOME/bin`，则保留并使用该自定义二进制目录。
 
 三项可选机械辅助仍以 Python 脚本形式物化到所选 Agent 的 `internal/` 目录：
 
@@ -334,7 +336,7 @@ Harness 材料直接维护在 `harness/`：`pack.json` 声明资源 ID、类型�
 make verify
 ```
 
-Go 格式、单元测试、竞态检查、静态检查和交叉编译仍在项目根目录执行，构建输出位于 `bin/` 与 `dist/`。`make acceptance` 使用 `temp/autogo-home/` 作为隔离的 `AUTOGO_HOME` 完成真实 `make install`，然后从 `temp/` 仅通过 `PATH` 调用已安装二进制。它不会读取仓库资源，只有显式 `--resource-root` 调试用例会直接加载源码包。
+Go 格式、单元测试、竞态检查、静态检查和交叉编译仍在项目根目录执行，构建输出位于 `bin/` 与 `dist/`。`make acceptance` 使用 `temp/autogo-home/` 作为隔离的 `AUTOGO_HOME`、`temp/go-bin/` 作为隔离的 `BINDIR` 完成真实 `make install`，然后从 `temp/` 仅通过 `PATH` 调用已安装二进制。它不会读取仓库资源，只有显式 `--resource-root` 调试用例会直接加载源码包。
 
 端到端验收至少覆盖：
 
