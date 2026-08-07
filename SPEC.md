@@ -734,6 +734,7 @@ Agent 宣称任务完成前必须：
 ### 20.1 CLI 与平台
 
 - `make install` 默认把 binary 写入 `go env GOBIN` 或首个 `GOPATH/bin`，把 Harness pack 写入 `~/.autogo/harness/`，`AUTOGO_HOME` 和 `BINDIR` 可以覆盖；
+- `make install` 成功时只输出安装成功、binary 路径和 Harness 路径，不回显资源检查、目录检查、构建或整体替换过程；失败时保留实际错误输出；
 - 每次安装完整暂存并整体替换 Harness 目录，不保留多版本或激活指针，不修改 `PATH` 或 Shell 配置；
 - 从旧布局升级时清理 `AUTOGO_HOME/bin/autogo` 和 `AUTOGO_HOME/packs/`，显式指向 `AUTOGO_HOME/bin` 的 `BINDIR` 除外；
 - `autogo -i|--install [target]` 可用，`target` 默认当前目录；

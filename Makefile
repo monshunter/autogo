@@ -27,11 +27,11 @@ cross-build:
 	GOOS=darwin GOARCH=arm64 go build -o "$(DIST_DIR)/autogo-darwin-arm64" ./cmd/autogo
 
 install: resource-check
-	test -n "$(AUTOGO_HOME)" && test "$(AUTOGO_HOME)" != "/"
-	test -n "$(HARNESS_DIR)" && test "$(HARNESS_DIR)" != "/"
-	test -n "$(BINDIR)" && test "$(BINDIR)" != "/"
-	mkdir -p "$(BINDIR)" "$(AUTOGO_HOME)"
-	set -eu; \
+	@if test -z "$(AUTOGO_HOME)" || test "$(AUTOGO_HOME)" = "/"; then printf 'ERROR: unsafe AUTOGO_HOME: %s\n' "$(AUTOGO_HOME)" >&2; exit 1; fi
+	@if test -z "$(HARNESS_DIR)" || test "$(HARNESS_DIR)" = "/"; then printf 'ERROR: unsafe HARNESS_DIR: %s\n' "$(HARNESS_DIR)" >&2; exit 1; fi
+	@if test -z "$(BINDIR)" || test "$(BINDIR)" = "/"; then printf 'ERROR: unsafe BINDIR: %s\n' "$(BINDIR)" >&2; exit 1; fi
+	@mkdir -p "$(BINDIR)" "$(AUTOGO_HOME)"
+	@set -eu; \
 		binary_stage="$(BINDIR)/.$(BINARY).tmp"; \
 		harness_stage="$$(mktemp -d "$(AUTOGO_HOME)/.harness.XXXXXX")"; \
 		trap 'rm -rf "$$harness_stage" "$$binary_stage"' EXIT HUP INT TERM; \
@@ -46,9 +46,12 @@ install: resource-check
 		mv "$$harness_stage" "$(HARNESS_DIR)"; \
 		mv "$$binary_stage" "$(BINDIR)/$(BINARY)"; \
 		trap - EXIT HUP INT TERM
+	@printf 'AutoGo installed successfully\n  binary: %s\n  harness: %s\n' "$(BINDIR)/$(BINARY)" "$(HARNESS_DIR)"
 
 resource-check:
-	go test -count=1 ./internal/resources
+	@log="$$(mktemp)"; \
+		trap 'rm -f "$$log"' EXIT HUP INT TERM; \
+		if ! go test -count=1 ./internal/resources >"$$log" 2>&1; then cat "$$log"; exit 1; fi
 
 format-check:
 	test -z "$$(gofmt -l ./cmd ./internal)"
@@ -66,10 +69,14 @@ prepare-temp:
 	mkdir -p "$(TEMP_DIR)"
 
 acceptance: prepare-temp
-	cd "$(TEMP_DIR)" && rm -rf autogo-home go-bin codex-project claude-project coexist-project dry-run-project invalid-project gocache gomodcache tmp
+	cd "$(TEMP_DIR)" && rm -rf autogo-home go-bin codex-project claude-project coexist-project dry-run-project invalid-project gocache gomodcache tmp install-output.txt
 	mkdir -p "$(ACCEPTANCE_HOME)/bin" "$(ACCEPTANCE_HOME)/packs/core/retired-layout"
 	touch "$(ACCEPTANCE_HOME)/bin/autogo" "$(ACCEPTANCE_HOME)/packs/core/retired-layout/pack.json"
-	$(MAKE) install AUTOGO_HOME="$(ACCEPTANCE_HOME)" BINDIR="$(ACCEPTANCE_BIN)"
+	@$(MAKE) install AUTOGO_HOME="$(ACCEPTANCE_HOME)" BINDIR="$(ACCEPTANCE_BIN)" >"$(TEMP_DIR)/install-output.txt"
+	@grep -qx 'AutoGo installed successfully' "$(TEMP_DIR)/install-output.txt"
+	@grep -qx '  binary: $(ACCEPTANCE_BIN)/autogo' "$(TEMP_DIR)/install-output.txt"
+	@grep -qx '  harness: $(ACCEPTANCE_HOME)/harness' "$(TEMP_DIR)/install-output.txt"
+	@test "$$(wc -l < "$(TEMP_DIR)/install-output.txt" | tr -d ' ')" = 3
 	touch "$(ACCEPTANCE_HOME)/harness/stale-resource"
 	$(MAKE) install AUTOGO_HOME="$(ACCEPTANCE_HOME)" BINDIR="$(ACCEPTANCE_BIN)"
 	cd "$(TEMP_DIR)" && test -x go-bin/autogo
@@ -145,4 +152,4 @@ clean-build:
 	rm -rf "$(BUILD_DIR)" "$(DIST_DIR)"
 
 clean-temp: prepare-temp
-	cd "$(TEMP_DIR)" && rm -rf autogo-home go-bin codex-project claude-project coexist-project dry-run-project invalid-project gocache gomodcache tmp
+	cd "$(TEMP_DIR)" && rm -rf autogo-home go-bin codex-project claude-project coexist-project dry-run-project invalid-project gocache gomodcache tmp install-output.txt
