@@ -103,7 +103,7 @@ func TestRunLoadsExternalChinesePackAndRejectsUnavailableEnglish(t *testing.T) {
 	if code := Run(arguments, &stdout, &stderr); code != 0 {
 		t.Fatalf("exit=%d stderr=%s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), "harness=0.3.0 lang=zh-CN") {
+	if !strings.Contains(stdout.String(), "Complete Personal Agent Harness would install") || !strings.Contains(stdout.String(), "lang=zh-CN") || strings.Contains(stdout.String(), "harness=") {
 		t.Fatalf("external pack provenance missing from output: %q", stdout.String())
 	}
 

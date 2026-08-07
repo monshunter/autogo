@@ -1,12 +1,6 @@
 ---
 name: autogo-e2e-run
 description: "运行真实用户或系统端到端场景并收集 Evidence；在跨组件、浏览器交互或核心验收需要时使用。"
-metadata:
-  harness-version: "{{HARNESS_VERSION}}"
-  harness-type: "executor"
-  risk-ceiling: "R3"
-  group: "verification"
-  native-agent-first: "true"
 ---
 # autogo-e2e-run
 ## 目标

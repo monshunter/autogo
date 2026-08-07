@@ -1,12 +1,6 @@
 ---
 name: autogo-design-review
 description: "只读审查系统设计的边界、契约、状态、风险和复杂度；在架构方案进入计划或实现前使用。"
-metadata:
-  harness-version: "{{HARNESS_VERSION}}"
-  harness-type: "reviewer"
-  risk-ceiling: "R3"
-  group: "design"
-  native-agent-first: "true"
 ---
 # autogo-design-review
 ## 目标

@@ -57,7 +57,7 @@ Harness CLI 编排与状态循环
 6. 安装阶段创建大量空目录和状态文件；
 7. Harness 从增强 Agent 变成约束和接管 Agent。
 
-v0.1.1 已完成第二控制面的移除。v0.3.0 不改变这一运行模型，只重构 Harness 材料的安装、加载、版本和语言边界。
+v0.1.1 已完成第二控制面的移除。v0.3.0 不改变这一运行模型，只重构 Harness 材料的安装、加载和语言边界。
 
 ---
 
@@ -265,7 +265,9 @@ Harness 语言通过全局参数选择：
 
 ---
 
-## 8. 安装后的最小目录
+## 8. 安装后的完整 Harness
+
+`autogo -i` 没有“简洁版/完整版”模式。每次都物化 catalog 中的全部治理区块、Skill、工作流、模板和辅助脚本；项目任务状态和项目专属规则仍由 Agent 根据真实工作创建，不属于另一种 Harness 版本。
 
 ### 8.1 Codex
 
@@ -275,7 +277,6 @@ Harness 语言通过全局参数选择：
 project/
 ├── AGENTS.md
 ├── .agents/
-│   ├── VERSION
 │   ├── README.md
 │   ├── INDEX.md
 │   ├── skills/autogo-<name>/SKILL.md
@@ -297,7 +298,6 @@ project/
 project/
 ├── CLAUDE.md
 ├── .claude/
-│   ├── VERSION
 │   ├── README.md
 │   ├── INDEX.md
 │   ├── skills/autogo-<name>/SKILL.md
@@ -318,8 +318,9 @@ project/
 - Claude Code 适配器只定义 `.claude/`、`CLAUDE.md` 及其相对路径；
 - 两种安装都直接物化完整 Skill，不安装包装文件，不创建 `continue` 或 `evo` 别名；所有 Skill 的名称和父目录统一使用 `autogo-` 前缀；
 - Skill 命名遵循 [Agent Skills 规范](https://agentskills.io/specification)：只使用小写字母、数字和连字符，frontmatter `name` 必须等于直接父目录名，因此不采用 `autogo/<group>/<name>`；
+- Skill 由 Agent 根据 `name` 和 `description` 自动发现与触发，frontmatter 只保留这两个必需字段；不保存 Harness 版本、类型、风险上限、分组或 Native-Agent 标记等不参与触发的自定义 `metadata`；
 - 资源内容中的治理文件名、Skill 根和辅助路径由适配器渲染，不能硬编码为另一种 Agent 的路径。
-- 资源正文使用 `{{HARNESS_VERSION}}`，不使用二进制 `{{AUTOGO_VERSION}}`；二进制升级本身不能改变 Harness 候选内容。
+- Harness 资源不包含版本 token；内容身份由当前 catalog digest 和文件哈希确定。
 
 ### 8.4 同项目共存
 
@@ -616,18 +617,17 @@ harness/
         ├── workflows/
         ├── internal/README.md
         ├── README.md
-        ├── INDEX.md
-        └── VERSION
+        └── INDEX.md
 ```
 
-`pack.json` 是资源 catalog 的唯一 owner，必须声明 schema、pack 名称、pack 版本、最低兼容 AutoGo 版本、默认/支持 locale，以及每项资源的稳定 ID、file/block 类型、common/locale 作用域、源路径、目标路径、文件模式、托管区块名和 `digests`。common 资源使用 `common` digest，语言资源为每个 supported locale 保存独立 SHA-256；因此后续增加英文只需补完整目录和对应 digest，不改变 schema。
+`pack.json` 是资源 catalog 的唯一 owner，必须声明 schema、pack 名称、默认/支持 locale，以及每项资源的稳定 ID、file/block 类型、common/locale 作用域、源路径、目标路径、文件模式、托管区块名和 `digests`。它不声明 Harness 版本或最低兼容 AutoGo 版本。common 资源使用 `common` digest，语言资源为每个 supported locale 保存独立 SHA-256；因此后续增加英文只需补完整目录和对应 digest，不改变 schema。
 
 - `locales/<locale>/` 是语言一级路由维度；MVP 只包含 `zh-CN`；
 - 不随语言变化的三项 Python 脚本位于 `common/`，不能为每种语言复制；
 - 所有 locale 必须满足同一 catalog 结构；新增 `en-US` 时只能增加完整翻译目录并扩展 `supported_locales`，不能产生中英混合 fallback；
 - `internal/resources/` 只实现 pack 发现、Manifest 解析、locale 规范化、哈希/路径/symlink 校验和内存 Catalog；
-- Agent Adapter、事务安装、备份、冲突、本地修改保护和旧版本迁移继续由 Go 负责；
-- 未显式指定 `--resource-root` 时，运行路径不得读取仓库 `harness/`、`VERSION` 或其他源码文件；不得保留编译期资源 fallback。
+- Agent Adapter、事务安装、备份、冲突、本地修改保护和历史布局迁移继续由 Go 负责；
+- 未显式指定 `--resource-root` 时，运行路径不得读取仓库 `harness/` 或其他源码文件；不得保留编译期资源 fallback。
 
 `make install` 必须把 binary 发布到 Go binary 路径或显式 `BINDIR`，并把 pack 整体替换到 `AUTOGO_HOME/harness`。从 `temp/` 运行的验收只能通过隔离安装根读取 pack；显式 `--resource-root` 只用于单独的开发调试用例。
 
@@ -643,7 +643,7 @@ harness/
 
 所选 Agent 目录中的管理文件使用 SHA-256 Manifest：
 
-- 当前文件等于上次安装版本：安全升级；
+- 当前文件等于上次安装内容：安全更新；
 - 当前文件与候选相同：不变；
 - 当前文件有本地修改：默认保留；
 - 同时存在上游变化：候选写入 `.autogo/conflicts/`；
@@ -653,13 +653,13 @@ harness/
 
 ### 17.3 Manifest 边界
 
-Manifest 位于 `.autogo/manifests/<agent>.json`，其中 `<agent>` 是 `codex` 或 `claude-code`。schema 2 至少记录 `autogo_version`、`harness_pack`、`harness_version`、`locale`、`catalog_digest`、Agent 类型、管理文件哈希和托管区块哈希。二进制版本与 Harness 版本是独立语义；只改变 `autogo_version` 不能重写 Harness 管理内容。Manifest 只用于安装、更新、迁移和冲突保护，不是 Workgraph、Progress、Agent Memory 或项目控制状态。
+Manifest 位于 `.autogo/manifests/<agent>.json`，其中 `<agent>` 是 `codex` 或 `claude-code`。schema 2 至少记录 `autogo_version`、`harness_pack`、`locale`、`catalog_digest`、Agent 类型、管理文件哈希和托管区块哈希，不记录 Harness 版本。只改变 `autogo_version` 不能重写未变化的 Harness 内容。Manifest 只用于安装、更新、迁移和冲突保护，不是 Workgraph、Progress、Agent Memory 或项目控制状态。
 
 读取 Manifest 时必须按所选 Agent 的当前资源目录和显式历史 tombstone 校验路径、区块名与 SHA-256 格式，不能仅凭“位于项目根内”就取得删除权。schema 1 Manifest 视为历史中文安装并在成功重装后升级为 schema 2。资源改名或移除时，历史路径至少保留一个兼容窗口，安装器先备份再清理旧文件或区块。
 
 ---
 
-## 18. 旧版本迁移
+## 18. 历史布局迁移
 
 AutoGo 安装时默认尝试迁移可安全识别的旧 Harness 管理文件和控制面：
 
@@ -674,7 +674,7 @@ AutoGo 安装时默认尝试迁移可安全识别的旧 Harness 管理文件和�
 
 v0.2.0 将 20 个 Skill 改为 `autogo-` 前缀。旧无前缀目录属于显式 tombstone：哈希匹配时先备份再清理，同时创建新前缀目录；有本地修改时保留旧文件但不把它写入新的管理清单。
 
-对于 v0.1.0 的 `.harness/manifest.json`，Claude Code 先安装时只能迁移公共的项目根 Runtime，必须保留 `.agents/` 投影和旧 Manifest，直到后续 Codex 安装完成其归属迁移。任何 Agent 的迁移都不能消费另一 Agent 尚未接管的路径。
+对于旧 `.harness/manifest.json`，Claude Code 先安装时只能迁移公共的项目根 Runtime，必须保留 `.agents/` 投影和旧 Manifest，直到后续 Codex 安装完成其归属迁移。任何 Agent 的迁移都不能消费另一 Agent 尚未接管的路径。
 
 必须保留：
 
@@ -721,7 +721,8 @@ Agent 宣称任务完成前必须：
 
 - Codex 安装保留已有 `AGENTS.md` 内容，只创建 Codex 路径和 `.autogo/manifests/codex.json`；
 - Claude Code 安装保留已有 `CLAUDE.md` 内容，只创建 Claude Code 路径和 `.autogo/manifests/claude-code.json`；
-- 两种安装各自包含 20 个完整 Skill、工作流、模板和可选辅助；所有 Skill 的目录名、frontmatter 名称和 Graph 引用均使用 `autogo-` 前缀；
+- 两种安装都一次性安装完整 catalog：43 个文件资源和 3 个托管区块，其中包含 20 个完整 Skill、工作流、模板和可选辅助；所有 Skill 的目录名、frontmatter 名称和 Graph 引用均使用 `autogo-` 前缀；
+- 每个 Skill 的 frontmatter 只包含 `name` 和 `description`，不存在自定义 `metadata`；
 - Claude Code Skill 不引用缺失的 `.agents/skills/`，也不生成别名；
 - 同项目安装两种 Agent 后可以分别更新；
 - 同项目两种 Agent 的 locale 必须一致；
@@ -737,7 +738,7 @@ Agent 宣称任务完成前必须：
 - force 替换和迁移前的备份写入 `.autogo/backups/`；
 - dry-run 对已有目标和缺失目标都不产生写入。
 
-### 20.4 旧版本迁移
+### 20.4 历史布局迁移
 
 - 可识别的项目根 CLI 和 Runtime 被备份后移除；
 - 旧 Codex Manifest 可以迁移到 agent-neutral 状态目录；
@@ -749,11 +750,11 @@ Agent 宣称任务完成前必须：
 ### 20.5 外置资源与独立运行
 
 - Go 源码不包含 Skill、模板、治理区块、工作流或辅助脚本正文；
-- `harness/pack.json` 可枚举 44 个文件资源和 3 个托管区块，不缺项、不重复，并校验模式和 SHA-256；
+- `harness/pack.json` 可枚举 43 个文件资源和 3 个托管区块，不缺项、不重复，并校验模式和 SHA-256；
 - `harness/locales/zh-CN/` 完整存在，`common/` 只保存不需要翻译的资源，当前不发布 `en-US`；
-- 安装后的二进制只读取 `AUTOGO_HOME/harness`，不读取仓库 `harness/`、`VERSION` 或其他源码文件；
+- 安装后的二进制只读取 `AUTOGO_HOME/harness`，不读取仓库 `harness/` 或其他源码文件；
 - pack Manifest、资源哈希、路径、symlink 或 locale 无效时拒绝执行，且不创建目标项目；
-- 项目 Manifest schema 2 记录 pack/version/locale/catalog digest，旧 schema 1 可安全升级；
+- 项目 Manifest schema 2 记录 pack、locale 和 catalog digest，不包含 Harness 版本；旧 schema 1 可安全升级；
 - 在项目根目录构建并安装待验收 binary/pack 后，从 `temp/` 作为当前工作目录、仅通过 `PATH` 调用 `autogo`，仍可完成安装和重复更新；重复 `make install` 必须清除旧 Harness 目录中的陈旧资源；
 - 安装和更新在没有 Python 的环境中可运行；三项辅助脚本的 Python 依赖只在脚本被调用时出现。
 

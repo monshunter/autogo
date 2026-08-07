@@ -14,66 +14,65 @@ import (
 	"autogo/internal/safefs"
 )
 
-const v011ManifestRelative = ".agents/HARNESS-MANIFEST.json"
+const legacyProjectionManifestRelative = ".agents/HARNESS-MANIFEST.json"
 
-type v011Manifest struct {
+type legacyProjectionManifest struct {
 	SchemaVersion     int                    `json:"schema_version"`
-	HarnessVersion    string                 `json:"harness_version"`
 	DistributionModel string                 `json:"distribution_model"`
 	ManagedFiles      map[string]string      `json:"managed_files"`
 	ManagedBlocks     map[string]blockRecord `json:"managed_blocks"`
 }
 
-func loadV011Manifest(root string, catalog resources.Catalog) (v011Manifest, bool, error) {
-	path, err := safefs.Resolve(root, v011ManifestRelative)
+func loadLegacyProjectionManifest(root string, catalog resources.Catalog) (legacyProjectionManifest, bool, error) {
+	path, err := safefs.Resolve(root, legacyProjectionManifestRelative)
 	if err != nil {
-		return v011Manifest{}, false, err
+		return legacyProjectionManifest{}, false, err
 	}
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return v011Manifest{}, false, nil
+		return legacyProjectionManifest{}, false, nil
 	}
 	if err != nil {
-		return v011Manifest{}, false, err
+		return legacyProjectionManifest{}, false, err
 	}
-	var value v011Manifest
+	var value legacyProjectionManifest
 	if err := json.Unmarshal(data, &value); err != nil {
 		// A damaged or foreign file in the old location is never claimed.
-		return v011Manifest{}, false, nil
+		return legacyProjectionManifest{}, false, nil
 	}
-	if value.SchemaVersion != 2 || value.HarnessVersion != "0.1.1" || value.DistributionModel != "installer-only-native-agent-first" {
-		return v011Manifest{}, false, nil
+	if value.SchemaVersion != 2 || value.DistributionModel != "installer-only-native-agent-first" {
+		return legacyProjectionManifest{}, false, nil
 	}
-	allowedFiles, allowedBlocks, err := v011Allowlist(catalog)
+	allowedFiles, allowedBlocks, err := legacyProjectionAllowlist(catalog)
 	if err != nil {
-		return v011Manifest{}, false, err
+		return legacyProjectionManifest{}, false, err
 	}
 	for relative, hash := range value.ManagedFiles {
 		if err := safefs.ValidateRelative(relative); err != nil {
-			return v011Manifest{}, false, fmt.Errorf("unsafe v0.1.1 managed file: %w", err)
+			return legacyProjectionManifest{}, false, fmt.Errorf("unsafe legacy managed file: %w", err)
 		}
 		if _, ok := allowedFiles[relative]; !ok {
-			return v011Manifest{}, false, fmt.Errorf("unrecognized v0.1.1 managed file: %s", relative)
+			return legacyProjectionManifest{}, false, fmt.Errorf("unrecognized legacy managed file: %s", relative)
 		}
 		if !validSHA256(hash) {
-			return v011Manifest{}, false, fmt.Errorf("invalid v0.1.1 managed file hash: %s", relative)
+			return legacyProjectionManifest{}, false, fmt.Errorf("invalid legacy managed file hash: %s", relative)
 		}
 	}
 	for relative, entry := range value.ManagedBlocks {
 		if err := safefs.ValidateRelative(relative); err != nil {
-			return v011Manifest{}, false, fmt.Errorf("unsafe v0.1.1 managed block: %w", err)
+			return legacyProjectionManifest{}, false, fmt.Errorf("unsafe legacy managed block: %w", err)
 		}
 		if allowedName, ok := allowedBlocks[relative]; !ok || entry.Name != allowedName {
-			return v011Manifest{}, false, fmt.Errorf("unrecognized v0.1.1 managed block: %s#%s", relative, entry.Name)
+			return legacyProjectionManifest{}, false, fmt.Errorf("unrecognized legacy managed block: %s#%s", relative, entry.Name)
 		}
 		if !validSHA256(entry.Hash) {
-			return v011Manifest{}, false, fmt.Errorf("invalid v0.1.1 managed block hash: %s", relative)
+			return legacyProjectionManifest{}, false, fmt.Errorf("invalid legacy managed block hash: %s", relative)
 		}
 	}
 	return value, true, nil
 }
 
-func v011Allowlist(catalog resources.Catalog) (map[string]struct{}, map[string]string, error) {
+func legacyProjectionAllowlist(catalog resources.Catalog) (map[string]struct{}, map[string]string, error) {
 	allowedFiles := make(map[string]struct{})
 	codex, err := agent.Resolve("codex")
 	if err != nil {
@@ -113,7 +112,7 @@ func v011Allowlist(catalog resources.Catalog) (map[string]struct{}, map[string]s
 	}, nil
 }
 
-func previousFromV011(value v011Manifest, adapter agent.Adapter, autogoVersion string, catalog resources.Catalog) manifest {
+func previousFromLegacyProjection(value legacyProjectionManifest, adapter agent.Adapter, autogoVersion string, catalog resources.Catalog) manifest {
 	previous := newManifest(adapter.Name, autogoVersion, catalog)
 	prefix := adapter.AgentDir + "/"
 	for relative, hash := range value.ManagedFiles {
@@ -129,7 +128,7 @@ func previousFromV011(value v011Manifest, adapter agent.Adapter, autogoVersion s
 	return previous
 }
 
-func migrateV011ClaudeBridge(root string, value v011Manifest, adapter agent.Adapter, stamp string, dryRun bool, tx *transaction, report *Report) error {
+func migrateLegacyProjectionClaudeBridge(root string, value legacyProjectionManifest, adapter agent.Adapter, stamp string, dryRun bool, tx *transaction, report *Report) error {
 	if adapter.Name != "claude-code" {
 		return nil
 	}
@@ -160,7 +159,7 @@ func migrateV011ClaudeBridge(root string, value v011Manifest, adapter agent.Adap
 		return err
 	}
 	if !dryRun {
-		// v0.1.1 did not record whether it created CLAUDE.md or inserted a
+		// The legacy manifest did not record whether it created CLAUDE.md or inserted a
 		// bridge into a project-owned empty file. Preserve the inode
 		// conservatively; the new per-agent manifest records provenance.
 		mode := fs.FileMode(0o644)
@@ -175,15 +174,15 @@ func migrateV011ClaudeBridge(root string, value v011Manifest, adapter agent.Adap
 	return nil
 }
 
-func removeV011ManifestIfFullyMigrated(root string, value v011Manifest, adapter agent.Adapter, catalog resources.Catalog, stamp string, dryRun bool, tx *transaction, report *Report) error {
-	pending, err := v011MigrationPending(root, value, catalog)
+func removeLegacyProjectionManifestIfFullyMigrated(root string, value legacyProjectionManifest, adapter agent.Adapter, catalog resources.Catalog, stamp string, dryRun bool, tx *transaction, report *Report) error {
+	pending, err := legacyProjectionMigrationPending(root, value, catalog)
 	if err != nil {
 		return err
 	}
 	if pending {
 		return nil
 	}
-	path, err := safefs.Resolve(root, v011ManifestRelative)
+	path, err := safefs.Resolve(root, legacyProjectionManifestRelative)
 	if err != nil {
 		return err
 	}
@@ -192,19 +191,19 @@ func removeV011ManifestIfFullyMigrated(root string, value v011Manifest, adapter 
 	} else if err != nil {
 		return err
 	}
-	if err := backupFile(root, v011ManifestRelative, adapter.Name, stamp, dryRun, tx, report); err != nil {
+	if err := backupFile(root, legacyProjectionManifestRelative, adapter.Name, stamp, dryRun, tx, report); err != nil {
 		return err
 	}
 	if !dryRun {
-		if err := tx.remove(v011ManifestRelative); err != nil {
+		if err := tx.remove(legacyProjectionManifestRelative); err != nil {
 			return err
 		}
 	}
-	report.RemovedObsolete = append(report.RemovedObsolete, v011ManifestRelative)
+	report.RemovedObsolete = append(report.RemovedObsolete, legacyProjectionManifestRelative)
 	return nil
 }
 
-func v011MigrationPending(root string, value v011Manifest, catalog resources.Catalog) (bool, error) {
+func legacyProjectionMigrationPending(root string, value legacyProjectionManifest, catalog resources.Catalog) (bool, error) {
 	currentFiles := make(map[string]string)
 	currentBlocks := make(map[string]string)
 	for _, agentName := range agent.Names() {

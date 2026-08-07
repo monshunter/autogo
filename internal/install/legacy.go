@@ -14,8 +14,7 @@ import (
 )
 
 type legacyManifest struct {
-	HarnessVersion string            `json:"harness_version"`
-	Files          map[string]string `json:"files"`
+	Files map[string]string `json:"files"`
 }
 
 func migrateLegacy(root string, adapter agent.Adapter, stamp string, dryRun bool, tx *transaction, report *Report) (map[string]string, map[string]bool, error) {
@@ -92,7 +91,7 @@ func migrateLegacy(root string, adapter agent.Adapter, stamp string, dryRun bool
 		}
 	}
 
-	// Signature fallbacks are limited to the obsolete v0.1 launcher/runtime.
+	// Signature fallbacks are limited to the obsolete launcher/runtime layout.
 	for relative, signature := range map[string]string{
 		"harness":                         ".harness/runtime/harness_cli.py",
 		"harness.cmd":                     ".harness\\runtime\\harness_cli.py",
@@ -157,8 +156,10 @@ func migrateLegacy(root string, adapter agent.Adapter, stamp string, dryRun bool
 }
 
 func isLegacyManifest(value legacyManifest) bool {
-	if value.HarnessVersion == "0.1.0" && value.Files != nil {
-		return true
+	for relative := range value.Files {
+		if isRetiredManagedFile("codex", relative) || isRetiredManagedFile("claude-code", relative) {
+			return true
+		}
 	}
 	for _, known := range []string{
 		"harness",

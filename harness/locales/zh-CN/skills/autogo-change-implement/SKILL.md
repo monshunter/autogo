@@ -1,12 +1,6 @@
 ---
 name: autogo-change-implement
 description: "在批准范围内实施代码、配置、迁移、测试和必要文档；在目标与执行路径已经明确时使用。"
-metadata:
-  harness-version: "{{HARNESS_VERSION}}"
-  harness-type: "executor"
-  risk-ceiling: "R3"
-  group: "implementation"
-  native-agent-first: "true"
 ---
 # autogo-change-implement
 ## 目标

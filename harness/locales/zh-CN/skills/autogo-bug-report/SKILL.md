@@ -1,12 +1,6 @@
 ---
 name: autogo-bug-report
 description: "记录具有复用价值的 Bug 现象、根因、修复、验证和预防；在重大、重复或跨会话问题修复后使用。"
-metadata:
-  harness-version: "{{HARNESS_VERSION}}"
-  harness-type: "knowledge"
-  risk-ceiling: "R2"
-  group: "lifecycle"
-  native-agent-first: "true"
 ---
 # autogo-bug-report
 ## 目标

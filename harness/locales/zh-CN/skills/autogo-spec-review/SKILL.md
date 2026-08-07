@@ -1,12 +1,6 @@
 ---
 name: autogo-spec-review
 description: "只读审查 Spec 的一致性、完备性和可测试性；在规范进入设计或实现前使用。"
-metadata:
-  harness-version: "{{HARNESS_VERSION}}"
-  harness-type: "reviewer"
-  risk-ceiling: "R2"
-  group: "spec"
-  native-agent-first: "true"
 ---
 # autogo-spec-review
 ## 目标

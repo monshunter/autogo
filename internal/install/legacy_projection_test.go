@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestV011DualProjectionMigratesOneSelectedAgentAtATime(t *testing.T) {
+func TestLegacyProjectionMigratesOneSelectedAgentAtATime(t *testing.T) {
 	root := t.TempDir()
 	oldFiles := map[string]string{
 		".agents/skills/spec-write/SKILL.md": "old canonical skill\n",
@@ -36,9 +36,8 @@ func TestV011DualProjectionMigratesOneSelectedAgentAtATime(t *testing.T) {
 	originalClaude := "# Project-owned Claude rules\n\n" + renderBlock("CLAUDE-BRIDGE", "old Claude bridge") + "\n"
 	writeTestFile(t, filepath.Join(root, "CLAUDE.md"), []byte(originalClaude), 0o644)
 
-	oldState := v011Manifest{
+	oldState := legacyProjectionManifest{
 		SchemaVersion:     2,
-		HarnessVersion:    "0.1.1",
 		DistributionModel: "installer-only-native-agent-first",
 		ManagedFiles:      managedFiles,
 		ManagedBlocks:     oldBlocks,
@@ -47,7 +46,7 @@ func TestV011DualProjectionMigratesOneSelectedAgentAtATime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	oldManifestPath := filepath.Join(root, filepath.FromSlash(v011ManifestRelative))
+	oldManifestPath := filepath.Join(root, filepath.FromSlash(legacyProjectionManifestRelative))
 	writeTestFile(t, oldManifestPath, append(data, '\n'), 0o644)
 
 	if _, err := Install(Options{Target: root, Agent: "codex", AutogoVersion: integrationVersion}); err != nil {
@@ -55,7 +54,7 @@ func TestV011DualProjectionMigratesOneSelectedAgentAtATime(t *testing.T) {
 	}
 	assertRegularFile(t, filepath.Join(root, filepath.FromSlash(manifestRelative("codex"))))
 	assertNotExists(t, filepath.Join(root, ".agents", "skills", "spec-write", "SKILL.md"))
-	if got := string(readTestFile(t, filepath.Join(root, ".agents/skills/autogo-spec-write/SKILL.md"))); !strings.Contains(got, integrationCatalog.PackVersion) {
+	if got := string(readTestFile(t, filepath.Join(root, ".agents/skills/autogo-spec-write/SKILL.md"))); !strings.Contains(got, "\nname: autogo-") {
 		t.Fatalf("prefixed Codex skill was not installed: %q", got)
 	}
 	if got := string(readTestFile(t, filepath.Join(root, ".claude/skills/spec-write/SKILL.md"))); got != oldFiles[".claude/skills/spec-write/SKILL.md"] {
@@ -69,7 +68,7 @@ func TestV011DualProjectionMigratesOneSelectedAgentAtATime(t *testing.T) {
 	}
 	assertRegularFile(t, filepath.Join(root, filepath.FromSlash(manifestRelative("claude-code"))))
 	assertNotExists(t, filepath.Join(root, ".claude", "skills", "spec-write", "SKILL.md"))
-	if got := string(readTestFile(t, filepath.Join(root, ".claude/skills/autogo-spec-write/SKILL.md"))); !strings.Contains(got, integrationCatalog.PackVersion) {
+	if got := string(readTestFile(t, filepath.Join(root, ".claude/skills/autogo-spec-write/SKILL.md"))); !strings.Contains(got, "\nname: autogo-") {
 		t.Fatalf("prefixed Claude skill was not installed: %q", got)
 	}
 	assertNotExists(t, filepath.Join(root, ".claude/skills/continue/SKILL.md"))
@@ -92,18 +91,17 @@ func TestV011DualProjectionMigratesOneSelectedAgentAtATime(t *testing.T) {
 		}
 	}
 	if _, err := os.Stat(oldManifestPath); !os.IsNotExist(err) {
-		t.Fatalf("v0.1.1 manifest should be removed after both agents migrate, stat error=%v", err)
+		t.Fatalf("legacy manifest should be removed after both agents migrate, stat error=%v", err)
 	}
 }
 
-func TestNoMigrateLegacyLeavesV011StateUntouched(t *testing.T) {
+func TestNoMigrateLegacyLeavesProjectionStateUntouched(t *testing.T) {
 	root := t.TempDir()
 	oldSkillRelative := ".agents/skills/spec-write/SKILL.md"
 	oldSkill := []byte("old canonical skill\n")
 	writeTestFile(t, filepath.Join(root, filepath.FromSlash(oldSkillRelative)), oldSkill, 0o644)
-	oldState := v011Manifest{
+	oldState := legacyProjectionManifest{
 		SchemaVersion:     2,
-		HarnessVersion:    "0.1.1",
 		DistributionModel: "installer-only-native-agent-first",
 		ManagedFiles:      map[string]string{oldSkillRelative: hashBytes(oldSkill)},
 		ManagedBlocks:     map[string]blockRecord{},
@@ -112,7 +110,7 @@ func TestNoMigrateLegacyLeavesV011StateUntouched(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	oldManifestPath := filepath.Join(root, filepath.FromSlash(v011ManifestRelative))
+	oldManifestPath := filepath.Join(root, filepath.FromSlash(legacyProjectionManifestRelative))
 	writeTestFile(t, oldManifestPath, append(data, '\n'), 0o644)
 
 	_, err = Install(Options{Target: root, Agent: "codex", AutogoVersion: integrationVersion, NoMigrateLegacy: true})
@@ -126,7 +124,7 @@ func TestNoMigrateLegacyLeavesV011StateUntouched(t *testing.T) {
 	assertRegularFile(t, oldManifestPath)
 }
 
-func TestV011MigrationResumesAfterNoMigrateRun(t *testing.T) {
+func TestLegacyProjectionMigrationResumesAfterNoMigrateRun(t *testing.T) {
 	root := t.TempDir()
 	oldFiles := map[string][]byte{
 		".agents/skills/spec-write/SKILL.md": []byte("old canonical skill\n"),
@@ -148,9 +146,8 @@ func TestV011MigrationResumesAfterNoMigrateRun(t *testing.T) {
 	writeOldBlock("docs/AGENTS.md", "DOCS-CONTRACT", "old docs contract")
 	writeOldBlock("docs/README.md", "DOCS-README", "old docs readme")
 	writeOldBlock("CLAUDE.md", "CLAUDE-BRIDGE", "old Claude bridge")
-	oldState := v011Manifest{
+	oldState := legacyProjectionManifest{
 		SchemaVersion:     2,
-		HarnessVersion:    "0.1.1",
 		DistributionModel: "installer-only-native-agent-first",
 		ManagedFiles:      managedFiles,
 		ManagedBlocks:     oldBlocks,
@@ -159,7 +156,7 @@ func TestV011MigrationResumesAfterNoMigrateRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	oldManifestPath := filepath.Join(root, filepath.FromSlash(v011ManifestRelative))
+	oldManifestPath := filepath.Join(root, filepath.FromSlash(legacyProjectionManifestRelative))
 	writeTestFile(t, oldManifestPath, append(data, '\n'), 0o644)
 
 	_, err = Install(Options{Target: root, Agent: "claude-code", AutogoVersion: integrationVersion, NoMigrateLegacy: true})
@@ -187,14 +184,14 @@ func TestV011MigrationResumesAfterNoMigrateRun(t *testing.T) {
 	}
 	assertNotExists(t, filepath.Join(root, ".agents", "skills", "spec-write", "SKILL.md"))
 	codexSkill := string(readTestFile(t, filepath.Join(root, ".agents", "skills", "autogo-spec-write", "SKILL.md")))
-	if !strings.Contains(codexSkill, integrationCatalog.PackVersion) {
+	if !strings.Contains(codexSkill, "\nname: autogo-") {
 		t.Fatalf("resumed migration did not install prefixed Codex skill: %q", codexSkill)
 	}
 	if got := string(readTestFile(t, filepath.Join(root, "AGENTS.md"))); strings.Contains(got, "old root contract") {
 		t.Fatalf("resumed migration did not refresh old Codex block: %q", got)
 	}
 	// Claude's old projection is still pending even though its new manifest was
-	// created by --no-migrate-legacy. The shared v0.1.1 manifest must remain.
+	// created by --no-migrate-legacy. The shared legacy manifest must remain.
 	assertRegularFile(t, oldManifestPath)
 	if got := string(readTestFile(t, filepath.Join(root, ".claude", "skills", "spec-write", "SKILL.md"))); got != "old Claude skill\n" {
 		t.Fatalf("Codex migration consumed Claude ownership: %q", got)
@@ -213,7 +210,7 @@ func TestV011MigrationResumesAfterNoMigrateRun(t *testing.T) {
 	}
 	assertNotExists(t, filepath.Join(root, ".claude", "skills", "spec-write", "SKILL.md"))
 	claudeSkill := string(readTestFile(t, filepath.Join(root, ".claude", "skills", "autogo-spec-write", "SKILL.md")))
-	if !strings.Contains(claudeSkill, integrationCatalog.PackVersion) {
+	if !strings.Contains(claudeSkill, "\nname: autogo-") {
 		t.Fatalf("resumed migration did not install prefixed Claude skill: %q", claudeSkill)
 	}
 	assertNotExists(t, filepath.Join(root, ".claude", "skills", "continue", "SKILL.md"))
@@ -223,15 +220,14 @@ func TestV011MigrationResumesAfterNoMigrateRun(t *testing.T) {
 	assertNotExists(t, oldManifestPath)
 }
 
-func TestV011ClaudeBridgeMigrationPreservesTargetFile(t *testing.T) {
+func TestLegacyProjectionClaudeBridgeMigrationPreservesTargetFile(t *testing.T) {
 	root := t.TempDir()
 	const bridgeBody = "old Claude bridge"
 	bridgeFile := renderBlock("CLAUDE-BRIDGE", bridgeBody) + "\n"
 	writeTestFile(t, filepath.Join(root, "CLAUDE.md"), []byte(bridgeFile), 0o600)
 
-	oldState := v011Manifest{
+	oldState := legacyProjectionManifest{
 		SchemaVersion:     2,
-		HarnessVersion:    "0.1.1",
 		DistributionModel: "installer-only-native-agent-first",
 		ManagedFiles:      map[string]string{},
 		ManagedBlocks: map[string]blockRecord{
@@ -242,7 +238,7 @@ func TestV011ClaudeBridgeMigrationPreservesTargetFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	writeTestFile(t, filepath.Join(root, filepath.FromSlash(v011ManifestRelative)), append(data, '\n'), 0o644)
+	writeTestFile(t, filepath.Join(root, filepath.FromSlash(legacyProjectionManifestRelative)), append(data, '\n'), 0o644)
 
 	options := Options{Target: root, Agent: "claude-code", AutogoVersion: integrationVersion}
 	if _, err := Install(options); err != nil {
@@ -258,14 +254,13 @@ func TestV011ClaudeBridgeMigrationPreservesTargetFile(t *testing.T) {
 	}
 }
 
-func TestV011ManifestCannotClaimProjectOwnedAgentFile(t *testing.T) {
+func TestLegacyProjectionManifestCannotClaimProjectOwnedAgentFile(t *testing.T) {
 	root := t.TempDir()
 	relative := ".agents/project-owned.txt"
 	content := []byte("must survive\n")
 	writeTestFile(t, filepath.Join(root, filepath.FromSlash(relative)), content, 0o644)
-	oldState := v011Manifest{
+	oldState := legacyProjectionManifest{
 		SchemaVersion:     2,
-		HarnessVersion:    "0.1.1",
 		DistributionModel: "installer-only-native-agent-first",
 		ManagedFiles:      map[string]string{relative: hashBytes(content)},
 		ManagedBlocks:     map[string]blockRecord{},
@@ -274,10 +269,10 @@ func TestV011ManifestCannotClaimProjectOwnedAgentFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	writeTestFile(t, filepath.Join(root, filepath.FromSlash(v011ManifestRelative)), append(data, '\n'), 0o644)
+	writeTestFile(t, filepath.Join(root, filepath.FromSlash(legacyProjectionManifestRelative)), append(data, '\n'), 0o644)
 
-	if _, err := Install(Options{Target: root, Agent: "codex", AutogoVersion: integrationVersion}); err == nil || !strings.Contains(err.Error(), "unrecognized v0.1.1 managed file") {
-		t.Fatalf("foreign v0.1.1 path error = %v", err)
+	if _, err := Install(Options{Target: root, Agent: "codex", AutogoVersion: integrationVersion}); err == nil || !strings.Contains(err.Error(), "unrecognized legacy managed file") {
+		t.Fatalf("foreign legacy path error = %v", err)
 	}
 	if got := readTestFile(t, filepath.Join(root, filepath.FromSlash(relative))); string(got) != string(content) {
 		t.Fatalf("project-owned agent file changed to %q", got)

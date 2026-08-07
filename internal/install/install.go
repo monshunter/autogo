@@ -30,7 +30,6 @@ type Options struct {
 type Report struct {
 	Target          string
 	Agent           string
-	HarnessVersion  string
 	Locale          string
 	DryRun          bool
 	TargetMissing   bool
@@ -80,10 +79,10 @@ func renderCatalog(adapter agent.Adapter, catalog resources.Catalog) ([]rendered
 	files := make([]renderedFile, 0, len(assets))
 	seen := make(map[string]struct{})
 	for _, asset := range assets {
-		assetPath := adapter.Render(asset.Path, catalog.PackVersion)
+		assetPath := adapter.Render(asset.Path)
 		relative := filepath.ToSlash(filepath.Join(adapter.AgentDir, filepath.FromSlash(assetPath)))
-		content := adapter.Render(asset.Content, catalog.PackVersion)
-		if strings.Contains(content, agent.AgentDirToken) || strings.Contains(content, agent.InstructionsToken) || strings.Contains(content, agent.HarnessVersionToken) {
+		content := adapter.Render(asset.Content)
+		if strings.Contains(content, agent.AgentDirToken) || strings.Contains(content, agent.InstructionsToken) {
 			return nil, nil, fmt.Errorf("resource %s contains unresolved render token", asset.ID)
 		}
 		if err := safefs.ValidateRelative(relative); err != nil {
@@ -99,8 +98,8 @@ func renderCatalog(adapter agent.Adapter, catalog resources.Catalog) ([]rendered
 	resourceBlocks := catalog.Blocks()
 	blocks := make([]renderedBlock, 0, len(resourceBlocks))
 	for _, block := range resourceBlocks {
-		relative := filepath.ToSlash(filepath.FromSlash(adapter.Render(block.Path, catalog.PackVersion)))
-		body := adapter.Render(block.Content, catalog.PackVersion)
+		relative := filepath.ToSlash(filepath.FromSlash(adapter.Render(block.Path)))
+		body := adapter.Render(block.Content)
 		if err := safefs.ValidateRelative(relative); err != nil {
 			return nil, nil, fmt.Errorf("block %s: %w", block.ID, err)
 		}
@@ -130,9 +129,6 @@ func Install(options Options) (report Report, returnedError error) {
 	if err != nil {
 		return report, err
 	}
-	if err := catalog.SupportsAutogo(options.AutogoVersion); err != nil {
-		return report, err
-	}
 	files, blocks, err := renderCatalog(adapter, catalog)
 	if err != nil {
 		return report, err
@@ -141,7 +137,6 @@ func Install(options Options) (report Report, returnedError error) {
 		options.Target = "."
 	}
 	report.Agent = adapter.Name
-	report.HarnessVersion = catalog.PackVersion
 	report.Locale = catalog.Locale
 	report.DryRun = options.DryRun
 
@@ -179,35 +174,35 @@ func Install(options Options) (report Report, returnedError error) {
 	if err := validateProjectLocale(root, adapter.Name, catalog); err != nil {
 		return report, err
 	}
-	var v011 v011Manifest
-	var v011Previous manifest
-	hasV011 := false
+	var legacyProjection legacyProjectionManifest
+	var legacyProjectionPrevious manifest
+	hasLegacyProjection := false
 	if !options.NoMigrateLegacy {
-		v011, hasV011, err = loadV011Manifest(root, catalog)
+		legacyProjection, hasLegacyProjection, err = loadLegacyProjectionManifest(root, catalog)
 		if err != nil {
 			return report, err
 		}
-		if hasV011 {
-			v011Previous = previousFromV011(v011, adapter, options.AutogoVersion, catalog)
+		if hasLegacyProjection {
+			legacyProjectionPrevious = previousFromLegacyProjection(legacyProjection, adapter, options.AutogoVersion, catalog)
 		}
 	}
 	if !hasPrevious {
-		if hasV011 {
-			previous = v011Previous
+		if hasLegacyProjection {
+			previous = legacyProjectionPrevious
 		} else {
 			previous = newManifest(adapter.Name, options.AutogoVersion, catalog)
 		}
-	} else if hasV011 {
+	} else if hasLegacyProjection {
 		// A prior --no-migrate-legacy run may already have written the new
-		// manifest while deliberately leaving v0.1.1 resources untouched. Keep
+		// manifest while deliberately leaving the old shared resources untouched. Keep
 		// those independently verified hashes available on the next normal run,
 		// and merge retired entries so they can be backed up and removed.
-		for relative, hash := range v011Previous.ManagedFiles {
+		for relative, hash := range legacyProjectionPrevious.ManagedFiles {
 			if _, exists := previous.ManagedFiles[relative]; !exists {
 				previous.ManagedFiles[relative] = hash
 			}
 		}
-		for relative, entry := range v011Previous.ManagedBlocks {
+		for relative, entry := range legacyProjectionPrevious.ManagedBlocks {
 			if _, exists := previous.ManagedBlocks[relative]; !exists {
 				previous.ManagedBlocks[relative] = entry
 			}
@@ -232,8 +227,8 @@ func Install(options Options) (report Report, returnedError error) {
 		if err != nil {
 			return report, err
 		}
-		if hasV011 {
-			if err := migrateV011ClaudeBridge(root, v011, adapter, stamp, options.DryRun, tx, &report); err != nil {
+		if hasLegacyProjection {
+			if err := migrateLegacyProjectionClaudeBridge(root, legacyProjection, adapter, stamp, options.DryRun, tx, &report); err != nil {
 				return report, err
 			}
 		}
@@ -274,11 +269,11 @@ func Install(options Options) (report Report, returnedError error) {
 		}
 		previousHash := previous.ManagedFiles[file.relative]
 		legacyHash := legacyHashes[file.relative]
-		v011Hash := v011Previous.ManagedFiles[file.relative]
+		legacyProjectionHash := legacyProjectionPrevious.ManagedFiles[file.relative]
 		ownedByPrevious := previousHash != "" && currentHash == previousHash
 		ownedByLegacy := legacyHash != "" && currentHash == legacyHash
-		ownedByV011 := v011Hash != "" && currentHash == v011Hash
-		if options.Force || ownedByPrevious || ownedByLegacy || ownedByV011 {
+		ownedByLegacyProjection := legacyProjectionHash != "" && currentHash == legacyProjectionHash
+		if options.Force || ownedByPrevious || ownedByLegacy || ownedByLegacyProjection {
 			if err := backupFile(root, file.relative, adapter.Name, stamp, options.DryRun, tx, &report); err != nil {
 				return report, err
 			}
@@ -389,9 +384,9 @@ func Install(options Options) (report Report, returnedError error) {
 			report.Unchanged = append(report.Unchanged, block.relative+"#"+block.name)
 			continue
 		}
-		v011Entry := v011Previous.ManagedBlocks[block.relative]
-		ownedByV011 := v011Entry.Name == block.name && v011Entry.Hash != "" && currentHash == v011Entry.Hash
-		canReplace := options.Force || legacyFound || legacyOwnedWholeFile || (previousEntry.Hash != "" && currentHash == previousEntry.Hash) || ownedByV011
+		legacyProjectionEntry := legacyProjectionPrevious.ManagedBlocks[block.relative]
+		ownedByLegacyProjection := legacyProjectionEntry.Name == block.name && legacyProjectionEntry.Hash != "" && currentHash == legacyProjectionEntry.Hash
+		canReplace := options.Force || legacyFound || legacyOwnedWholeFile || (previousEntry.Hash != "" && currentHash == previousEntry.Hash) || ownedByLegacyProjection
 		if (found || legacyFound) && !canReplace {
 			report.LocalModified = append(report.LocalModified, block.relative+"#"+block.name)
 			if previousEntry.Hash == "" || previousEntry.Hash != block.hash {
@@ -492,8 +487,8 @@ func Install(options Options) (report Report, returnedError error) {
 			return report, err
 		}
 	}
-	if hasV011 && !options.NoMigrateLegacy {
-		if err := removeV011ManifestIfFullyMigrated(root, v011, adapter, catalog, stamp, options.DryRun, tx, &report); err != nil {
+	if hasLegacyProjection && !options.NoMigrateLegacy {
+		if err := removeLegacyProjectionManifestIfFullyMigrated(root, legacyProjection, adapter, catalog, stamp, options.DryRun, tx, &report); err != nil {
 			return report, err
 		}
 	}

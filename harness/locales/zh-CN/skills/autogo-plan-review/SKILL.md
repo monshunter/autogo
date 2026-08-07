@@ -1,12 +1,6 @@
 ---
 name: autogo-plan-review
 description: "只读审查计划的顺序、覆盖、验证、Human Gate 和回滚；在复杂计划进入实现前使用。"
-metadata:
-  harness-version: "{{HARNESS_VERSION}}"
-  harness-type: "reviewer"
-  risk-ceiling: "R3"
-  group: "plan"
-  native-agent-first: "true"
 ---
 # autogo-plan-review
 ## 目标

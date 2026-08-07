@@ -1,12 +1,6 @@
 ---
 name: autogo-change-review
 description: "以新鲜上下文只读审查整个变更的正确性、兼容性、测试和范围；在实现完成或提交部署前使用。"
-metadata:
-  harness-version: "{{HARNESS_VERSION}}"
-  harness-type: "reviewer"
-  risk-ceiling: "R3"
-  group: "verification"
-  native-agent-first: "true"
 ---
 # autogo-change-review
 ## 目标

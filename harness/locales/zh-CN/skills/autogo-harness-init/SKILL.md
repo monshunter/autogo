@@ -1,16 +1,10 @@
 ---
 name: autogo-harness-init
-description: "理解已安装 Harness 的真实项目并按需创建组件规则和 docs 工作区；在项目首次使用或结构变化时使用。"
-metadata:
-  harness-version: "{{HARNESS_VERSION}}"
-  harness-type: "bootstrap"
-  risk-ceiling: "R2"
-  group: "harness"
-  native-agent-first: "true"
+description: "让已安装完整 Harness 理解真实项目并按需创建组件规则和 docs 工作区；在项目首次使用或结构变化时使用。"
 ---
 # autogo-harness-init
 ## 目标
-在外部安装器已放入最小 Harness 后，由原生 Agent理解真实项目并按需初始化项目特有事实入口、语义组件规则和 docs 工作区。
+在外部安装器已放入完整通用 Harness 后，由原生 Agent 理解真实项目并按需初始化项目特有事实入口、语义组件规则和 docs 工作区。
 ## 触发条件
 - 首次在项目中使用已安装 Harness
 - 项目结构、组件或工作方式发生重大变化

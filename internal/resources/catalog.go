@@ -33,13 +33,11 @@ const (
 )
 
 type Catalog struct {
-	PackName             string
-	PackVersion          string
-	MinimumAutogoVersion string
-	Locale               string
-	Digest               string
-	files                []Asset
-	blocks               []Block
+	PackName string
+	Locale   string
+	Digest   string
+	files    []Asset
+	blocks   []Block
 }
 
 func (c Catalog) Files() []Asset {
@@ -50,31 +48,9 @@ func (c Catalog) Blocks() []Block {
 	return append([]Block(nil), c.blocks...)
 }
 
-func (c Catalog) SupportsAutogo(version string) error {
-	current, err := parseVersion(version)
-	if err != nil {
-		return fmt.Errorf("invalid autogo version %q: %w", version, err)
-	}
-	minimum, err := parseVersion(c.MinimumAutogoVersion)
-	if err != nil {
-		return fmt.Errorf("invalid minimum_autogo_version %q: %w", c.MinimumAutogoVersion, err)
-	}
-	for index := range current {
-		if current[index] > minimum[index] {
-			return nil
-		}
-		if current[index] < minimum[index] {
-			return fmt.Errorf("Harness pack %s %s requires autogo >= %s, got %s", c.PackName, c.PackVersion, c.MinimumAutogoVersion, version)
-		}
-	}
-	return nil
-}
-
 type packManifest struct {
 	SchemaVersion    int             `json:"schema_version"`
 	Name             string          `json:"name"`
-	Version          string          `json:"version"`
-	MinimumAutogo    string          `json:"minimum_autogo_version"`
 	DefaultLocale    string          `json:"default_locale"`
 	SupportedLocales []string        `json:"supported_locales"`
 	Resources        []resourceEntry `json:"resources"`
@@ -117,11 +93,9 @@ func Load(root, requestedLocale string) (Catalog, error) {
 		return Catalog{}, err
 	}
 	catalog := Catalog{
-		PackName:             manifest.Name,
-		PackVersion:          manifest.Version,
-		MinimumAutogoVersion: manifest.MinimumAutogo,
-		Locale:               locale,
-		Digest:               digest(manifestData),
+		PackName: manifest.Name,
+		Locale:   locale,
+		Digest:   digest(manifestData),
 	}
 	seenIDs := make(map[string]struct{}, len(manifest.Resources))
 	seenTargets := make(map[string]struct{}, len(manifest.Resources))
@@ -219,12 +193,6 @@ func validateManifest(manifest packManifest) error {
 	}
 	if manifest.Name != PackName {
 		return fmt.Errorf("unsupported pack name %q", manifest.Name)
-	}
-	if _, err := parseVersion(manifest.Version); err != nil {
-		return fmt.Errorf("invalid version %q", manifest.Version)
-	}
-	if _, err := parseVersion(manifest.MinimumAutogo); err != nil {
-		return fmt.Errorf("invalid minimum_autogo_version %q", manifest.MinimumAutogo)
 	}
 	if len(manifest.SupportedLocales) == 0 {
 		return errors.New("supported_locales is empty")
@@ -393,23 +361,6 @@ func CanonicalLocale(value string) (string, error) {
 	default:
 		return "", fmt.Errorf("invalid Harness language %q (use zh-CN; en-US will be added after the MVP)", value)
 	}
-}
-
-func parseVersion(value string) ([3]int, error) {
-	var result [3]int
-	core := strings.SplitN(strings.TrimSpace(value), "-", 2)[0]
-	parts := strings.Split(core, ".")
-	if len(parts) != 3 {
-		return result, errors.New("expected MAJOR.MINOR.PATCH")
-	}
-	for index, part := range parts {
-		parsed, err := strconv.Atoi(part)
-		if err != nil || parsed < 0 {
-			return result, errors.New("expected numeric MAJOR.MINOR.PATCH")
-		}
-		result[index] = parsed
-	}
-	return result, nil
 }
 
 func digest(data []byte) string {

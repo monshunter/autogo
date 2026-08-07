@@ -1,10 +1,11 @@
 # Personal Agent Harness
 
-本目录为原生 Agent 提供工程原则、Skill、工作流参考、模板和可选确定性辅助脚本。
+本目录是一次性安装给原生 Agent 的完整 Harness，包含工程原则、全部 Skill、工作流、模板和可选确定性辅助脚本。
 
 ## 关键边界
 
 - 所选原生 Agent 是唯一控制面；
+- 不存在简洁/完整模式切换，安装后始终使用这一套完整能力；
 - 不安装项目根 `./harness`，不要求用户执行 Work/Doc/Component CRUD；
 - Skills 根据上下文自动维护必要的文档和进度；
 - `{{AGENT_DIR}}/internal/` 只提供可选机械辅助，不负责策略和编排；

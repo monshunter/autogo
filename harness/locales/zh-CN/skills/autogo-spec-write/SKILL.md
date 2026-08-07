@@ -1,12 +1,6 @@
 ---
 name: autogo-spec-write
 description: "创建或更新可验收的行为规范、边界和非目标；在新行为、产品语义或公共契约需要明确时使用。"
-metadata:
-  harness-version: "{{HARNESS_VERSION}}"
-  harness-type: "writer"
-  risk-ceiling: "R2"
-  group: "spec"
-  native-agent-first: "true"
 ---
 # autogo-spec-write
 ## 目标

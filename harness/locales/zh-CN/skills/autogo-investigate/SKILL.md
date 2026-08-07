@@ -1,12 +1,6 @@
 ---
 name: autogo-investigate
 description: "通过复现、证据和对照实验定位问题或建立系统事实；在根因未知、代码陌生或失败重复时使用。"
-metadata:
-  harness-version: "{{HARNESS_VERSION}}"
-  harness-type: "executor"
-  risk-ceiling: "R3"
-  group: "investigation"
-  native-agent-first: "true"
 ---
 # autogo-investigate
 ## 目标

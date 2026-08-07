@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the minimal Native-Agent-First Harness structure.
+"""Validate the complete Native-Agent-First Harness structure.
 
 The validator checks structure only. It never decides task risk, creates work
 items, or changes project state.
@@ -89,10 +89,6 @@ def validate(root: Path) -> list[Issue]:
             if marker not in root_text:
                 issues.append(Issue("error", "ROOT_LIFECYCLE", f"Harness root lifecycle marker is missing: {marker}", INSTRUCTIONS_FILE))
 
-    version = root / AGENT_DIR / "VERSION"
-    if not version.exists():
-        issues.append(Issue("error", "VERSION_MISSING", f"{AGENT_DIR}/VERSION is missing", f"{AGENT_DIR}/VERSION"))
-
     skills_root = root / AGENT_DIR / "skills"
     found = {p.parent.name for p in skills_root.glob("*/SKILL.md")} if skills_root.exists() else set()
     for missing in sorted(EXPECTED_SKILLS - found):
@@ -108,8 +104,6 @@ def validate(root: Path) -> list[Issue]:
             issues.append(Issue("error", "SKILL_NAME_FORMAT", "front matter name must follow the Agent Skills naming rules", str(skill_file.relative_to(root))))
         if not meta.get("description"):
             issues.append(Issue("error", "SKILL_DESCRIPTION", "front matter description is required for skill discovery", str(skill_file.relative_to(root))))
-        if 'native-agent-first: "true"' not in text:
-            issues.append(Issue("warning", "SKILL_NATIVE_FLAG", "metadata.native-agent-first should be true", str(skill_file.relative_to(root))))
         for section in sorted(REQUIRED_SKILL_SECTIONS):
             if section not in text:
                 issues.append(Issue("error", "SKILL_SECTION", f"missing section: {section}", str(skill_file.relative_to(root))))

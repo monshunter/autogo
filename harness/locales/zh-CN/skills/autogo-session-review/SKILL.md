@@ -1,12 +1,6 @@
 ---
 name: autogo-session-review
 description: "复盘会话中的决策、摩擦、失败恢复和 Harness 适配度；在复杂工作结束或用户要求复盘时使用。"
-metadata:
-  harness-version: "{{HARNESS_VERSION}}"
-  harness-type: "knowledge"
-  risk-ceiling: "R2"
-  group: "lifecycle"
-  native-agent-first: "true"
 ---
 # autogo-session-review
 ## 目标

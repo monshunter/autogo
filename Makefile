@@ -3,7 +3,6 @@ BINARY := autogo
 AUTOGO_HOME ?= $(HOME)/.autogo
 GO_INSTALL_BIN := $(shell gobin="$$(go env GOBIN)"; if test -n "$$gobin"; then printf '%s\n' "$$gobin"; else gopath="$$(go env GOPATH)"; printf '%s\n' "$${gopath%%:*}/bin"; fi)
 BINDIR ?= $(GO_INSTALL_BIN)
-PACK_VERSION := $(shell cat VERSION)
 PACK_SOURCE := $(REPO_DIR)/harness
 HARNESS_DIR := $(AUTOGO_HOME)/harness
 BUILD_DIR := $(REPO_DIR)/bin
@@ -67,14 +66,14 @@ prepare-temp:
 
 acceptance: prepare-temp
 	cd "$(TEMP_DIR)" && rm -rf autogo-home go-bin codex-project claude-project coexist-project dry-run-project invalid-project gocache gomodcache tmp
-	mkdir -p "$(ACCEPTANCE_HOME)/bin" "$(ACCEPTANCE_HOME)/packs/core/0.2.0"
-	touch "$(ACCEPTANCE_HOME)/bin/autogo" "$(ACCEPTANCE_HOME)/packs/core/0.2.0/pack.json"
+	mkdir -p "$(ACCEPTANCE_HOME)/bin" "$(ACCEPTANCE_HOME)/packs/core/retired-layout"
+	touch "$(ACCEPTANCE_HOME)/bin/autogo" "$(ACCEPTANCE_HOME)/packs/core/retired-layout/pack.json"
 	$(MAKE) install AUTOGO_HOME="$(ACCEPTANCE_HOME)" BINDIR="$(ACCEPTANCE_BIN)"
 	touch "$(ACCEPTANCE_HOME)/harness/stale-resource"
 	$(MAKE) install AUTOGO_HOME="$(ACCEPTANCE_HOME)" BINDIR="$(ACCEPTANCE_BIN)"
 	cd "$(TEMP_DIR)" && test -x go-bin/autogo
 	cd "$(TEMP_DIR)" && test -f autogo-home/harness/pack.json
-	cd "$(TEMP_DIR)" && grep -q '"version": "$(PACK_VERSION)"' autogo-home/harness/pack.json
+	cd "$(TEMP_DIR)" && ! grep -q '"version":' autogo-home/harness/pack.json
 	cd "$(TEMP_DIR)" && test ! -e autogo-home/harness/stale-resource
 	cd "$(TEMP_DIR)" && test ! -e autogo-home/bin && test ! -e autogo-home/packs
 	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo --version
@@ -87,11 +86,14 @@ acceptance: prepare-temp
 	cd "$(TEMP_DIR)" && test -f claude-project/.autogo/manifests/claude-code.json
 	cd "$(TEMP_DIR)" && grep -q '"schema_version": 2' codex-project/.autogo/manifests/codex.json
 	cd "$(TEMP_DIR)" && grep -q '"harness_pack": "core"' codex-project/.autogo/manifests/codex.json
-	cd "$(TEMP_DIR)" && grep -q '"harness_version": "$(PACK_VERSION)"' codex-project/.autogo/manifests/codex.json
+	cd "$(TEMP_DIR)" && ! grep -q '"harness_[v]ersion":' codex-project/.autogo/manifests/codex.json
 	cd "$(TEMP_DIR)" && grep -q '"locale": "zh-CN"' codex-project/.autogo/manifests/codex.json
 	cd "$(TEMP_DIR)" && grep -Eq '"catalog_digest": "[0-9a-f]{64}"' codex-project/.autogo/manifests/codex.json
 	cd "$(TEMP_DIR)" && test "$$(find codex-project/.agents/skills -type f -name SKILL.md | wc -l | tr -d ' ')" = 20
 	cd "$(TEMP_DIR)" && test "$$(find claude-project/.claude/skills -type f -name SKILL.md | wc -l | tr -d ' ')" = 20
+	cd "$(TEMP_DIR)" && test "$$(find codex-project/.agents -type f | wc -l | tr -d ' ')" = 43
+	cd "$(TEMP_DIR)" && test "$$(find claude-project/.claude -type f | wc -l | tr -d ' ')" = 43
+	cd "$(TEMP_DIR)" && test ! -e codex-project/.agents/VERSION && test ! -e claude-project/.claude/VERSION
 	cd "$(TEMP_DIR)" && grep -q 'Objective → Plan → Spec' codex-project/AGENTS.md && grep -q 'Objective → Plan → Spec' claude-project/CLAUDE.md
 	cd "$(TEMP_DIR)" && grep -q 'managed_specs:' codex-project/.agents/templates/documents/plan.md.tmpl && grep -q 'managed_specs:' claude-project/.claude/templates/documents/plan.md.tmpl
 	cd "$(TEMP_DIR)" && grep -q 'parent_plan:' codex-project/.agents/templates/documents/spec.md.tmpl && grep -q 'parent_plan:' claude-project/.claude/templates/documents/spec.md.tmpl
@@ -103,8 +105,7 @@ acceptance: prepare-temp
 	cd "$(TEMP_DIR)" && test -f claude-project/.claude/templates/component/CLAUDE.md.tmpl
 	cd "$(TEMP_DIR)" && test ! -e codex-project/.agents/workflows/SKILL-GRAPH.md
 	cd "$(TEMP_DIR)" && test ! -e claude-project/.claude/workflows/SKILL-GRAPH.md
-	cd "$(TEMP_DIR)" && grep -q 'harness-version: "$(PACK_VERSION)"' codex-project/.agents/skills/autogo-change-intake/SKILL.md
-	cd "$(TEMP_DIR)" && grep -q 'harness-version: "$(PACK_VERSION)"' claude-project/.claude/skills/autogo-change-intake/SKILL.md
+	cd "$(TEMP_DIR)" && ! grep -R -q '^metadata:' codex-project/.agents/skills claude-project/.claude/skills
 	cd "$(TEMP_DIR)" && ! grep -R -F -q '\u0060' codex-project/.agents claude-project/.claude
 	cd "$(TEMP_DIR)" && ! grep -R -q '^## 后续路由$$' codex-project/.agents/skills claude-project/.claude/skills
 	cd "$(TEMP_DIR)" && ! grep -R -E -q '/(continue|evo)([^[:alnum:]_-]|$$)' codex-project/.agents claude-project/.claude

@@ -23,7 +23,7 @@ Options:
   -t, --target DIR           Target project (default: current directory)
       --dry-run              Preview without writing
       --force                Back up and replace local changes
-      --no-migrate-legacy    Skip safe v0.1 Harness migration
+      --no-migrate-legacy    Skip safe legacy Harness layout migration
   -v, --version              Print the autogo version
   -h, --help                 Show this help
 `
@@ -188,7 +188,7 @@ func printReport(output io.Writer, report install.Report) {
 	if report.Partial() {
 		status = "partial"
 	}
-	fmt.Fprintf(output, "Personal Agent Harness %s for %s: %s (harness=%s lang=%s)\n", verb, report.Agent, report.Target, report.HarnessVersion, report.Locale)
+	fmt.Fprintf(output, "Complete Personal Agent Harness %s for %s: %s (lang=%s)\n", verb, report.Agent, report.Target, report.Locale)
 	fmt.Fprintf(output, "status=%s created=%d updated=%d unchanged=%d removed=%d local_modified=%d conflicts=%d\n",
 		status, len(report.Created), len(report.Updated), len(report.Unchanged), len(report.RemovedLegacy)+len(report.RemovedObsolete), len(report.LocalModified), len(report.Conflicts))
 	printItems(output, "preserved local modifications:", report.LocalModified)

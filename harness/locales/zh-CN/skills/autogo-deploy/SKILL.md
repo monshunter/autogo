@@ -1,12 +1,6 @@
 ---
 name: autogo-deploy
 description: "按预检、Human Gate、健康验证和回滚流程部署组件；在发布到测试、预发或生产环境时使用。"
-metadata:
-  harness-version: "{{HARNESS_VERSION}}"
-  harness-type: "executor"
-  risk-ceiling: "R3"
-  group: "operations"
-  native-agent-first: "true"
 ---
 # autogo-deploy
 ## 目标

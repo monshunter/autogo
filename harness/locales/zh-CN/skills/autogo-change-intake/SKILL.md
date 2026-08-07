@@ -1,12 +1,6 @@
 ---
 name: autogo-change-intake
 description: "评估新请求的范围与 R0–R3 风险，并选择最小充分工作流；在功能、Bug、重构、运维或调研开始时使用。"
-metadata:
-  harness-version: "{{HARNESS_VERSION}}"
-  harness-type: "router"
-  risk-ceiling: "R3"
-  group: "intake"
-  native-agent-first: "true"
 ---
 # autogo-change-intake
 ## 目标

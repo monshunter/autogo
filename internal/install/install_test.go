@@ -155,7 +155,7 @@ func TestInstallIsIdempotent(t *testing.T) {
 	}
 }
 
-func TestManifestRecordsPackProvenanceAndUpgradesSchemaOne(t *testing.T) {
+func TestManifestRecordsResourceProvenanceAndUpgradesSchemaOne(t *testing.T) {
 	root := t.TempDir()
 	options := Options{Target: root, Agent: "codex", AutogoVersion: integrationVersion}
 	if _, err := Install(options); err != nil {
@@ -165,7 +165,7 @@ func TestManifestRecordsPackProvenanceAndUpgradesSchemaOne(t *testing.T) {
 	if err != nil || !found {
 		t.Fatalf("load manifest: found=%v err=%v", found, err)
 	}
-	if state.SchemaVersion != manifestSchema || state.HarnessPack != integrationCatalog.PackName || state.HarnessVersion != integrationCatalog.PackVersion || state.Locale != "zh-CN" || state.CatalogDigest != integrationCatalog.Digest {
+	if state.SchemaVersion != manifestSchema || state.HarnessPack != integrationCatalog.PackName || state.Locale != "zh-CN" || state.CatalogDigest != integrationCatalog.Digest {
 		t.Fatalf("unexpected Harness provenance: %#v", state)
 	}
 
@@ -178,7 +178,10 @@ func TestManifestRecordsPackProvenanceAndUpgradesSchemaOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	legacy["schema_version"] = float64(legacyManifestSchema)
-	for _, field := range []string{"harness_pack", "harness_version", "locale", "catalog_digest"} {
+	if strings.Contains(string(data), "harness_"+"version") {
+		t.Fatalf("manifest retains Harness version management: %s", data)
+	}
+	for _, field := range []string{"harness_pack", "locale", "catalog_digest"} {
 		delete(legacy, field)
 	}
 	data, err = json.MarshalIndent(legacy, "", "  ")
@@ -196,7 +199,7 @@ func TestManifestRecordsPackProvenanceAndUpgradesSchemaOne(t *testing.T) {
 	}
 }
 
-func TestHarnessContentVersionIsIndependentFromBinaryVersion(t *testing.T) {
+func TestBinaryVersionDoesNotChangeHarnessContent(t *testing.T) {
 	root := t.TempDir()
 	first := Options{Target: root, Agent: "codex", AutogoVersion: integrationVersion}
 	if _, err := Install(first); err != nil {
@@ -218,8 +221,8 @@ func TestHarnessContentVersionIsIndependentFromBinaryVersion(t *testing.T) {
 		t.Fatal("binary-only version change rewrote Harness content")
 	}
 	state, found, err := loadManifest(root, "codex", integrationCatalog)
-	if err != nil || !found || state.AutogoVersion != second.AutogoVersion || state.HarnessVersion != integrationCatalog.PackVersion {
-		t.Fatalf("independent versions were not recorded: found=%v state=%#v err=%v", found, state, err)
+	if err != nil || !found || state.AutogoVersion != second.AutogoVersion {
+		t.Fatalf("binary provenance was not updated: found=%v state=%#v err=%v", found, state, err)
 	}
 }
 
@@ -340,7 +343,7 @@ func TestLocalModificationCreatesConflictAndForceBacksUp(t *testing.T) {
 		t.Fatalf("upstream conflict candidate missing: %#v", report.Conflicts)
 	}
 	conflict := readTestFile(t, filepath.Join(root, filepath.FromSlash(conflictRelative)))
-	if !strings.Contains(string(conflict), integrationCatalog.PackVersion) || strings.Contains(string(conflict), "LOCAL PROJECT EXTENSION") {
+	if !strings.Contains(string(conflict), "\nname: autogo-") || strings.Contains(string(conflict), "LOCAL PROJECT EXTENSION") {
 		t.Fatalf("unexpected conflict candidate content: %q", conflict)
 	}
 
@@ -356,7 +359,7 @@ func TestLocalModificationCreatesConflictAndForceBacksUp(t *testing.T) {
 		t.Fatal("forced replacement backup does not contain the local version")
 	}
 	installed := readTestFile(t, path)
-	if strings.Contains(string(installed), "LOCAL PROJECT EXTENSION") || !strings.Contains(string(installed), integrationCatalog.PackVersion) {
+	if strings.Contains(string(installed), "LOCAL PROJECT EXTENSION") || !strings.Contains(string(installed), "\nname: autogo-") {
 		t.Fatalf("force did not install the new managed content: %q", installed)
 	}
 }
@@ -603,19 +606,19 @@ func TestInstallRollbackRestoresPreexistingEmptyAgentDirectory(t *testing.T) {
 }
 
 func TestLegacyMigrationPreservesProjectStateAndForeignManifest(t *testing.T) {
-	t.Run("recognized v0.1 runtime", func(t *testing.T) {
+	t.Run("recognized legacy runtime", func(t *testing.T) {
 		root := t.TempDir()
 		legacyFiles := map[string][]byte{
 			"harness":                         []byte("#!/bin/sh\nexec python3 \"$PWD/.harness/runtime/harness_cli.py\" \"$@\"\n"),
 			".harness/runtime/harness_cli.py": []byte("\"\"\"Agent Harness v0.1.0 command-line runtime\"\"\"\n"),
-			".harness/config.yaml":            []byte("harness_version: 0.1.0\n"),
+			".harness/config.yaml":            []byte("legacy: true\n"),
 		}
 		hashes := make(map[string]string, len(legacyFiles))
 		for relative, content := range legacyFiles {
 			writeTestFile(t, filepath.Join(root, filepath.FromSlash(relative)), content, 0o644)
 			hashes[relative] = hashBytes(content)
 		}
-		legacyState := legacyManifest{HarnessVersion: "0.1.0", Files: hashes}
+		legacyState := legacyManifest{Files: hashes}
 		legacyJSON, err := json.Marshal(legacyState)
 		if err != nil {
 			t.Fatal(err)
@@ -658,7 +661,7 @@ func TestLegacyMigrationPreservesProjectStateAndForeignManifest(t *testing.T) {
 		}
 	})
 
-	t.Run("Claude-first preserves the v0.1 Codex projection", func(t *testing.T) {
+	t.Run("Claude-first preserves the legacy Codex projection", func(t *testing.T) {
 		root := t.TempDir()
 		legacyFiles := map[string][]byte{
 			"harness":                               []byte("#!/bin/sh\nexec python3 .harness/runtime/harness_cli.py\n"),
@@ -673,7 +676,7 @@ func TestLegacyMigrationPreservesProjectStateAndForeignManifest(t *testing.T) {
 		}
 		oldIndexRelative := ".agents/INDEX.md"
 		writeTestFile(t, filepath.Join(root, filepath.FromSlash(oldIndexRelative)), []byte("<!-- HARNESS:BEGIN SKILL-INDEX -->\nold index\n<!-- HARNESS:END SKILL-INDEX -->\n"), 0o644)
-		legacyData, err := json.Marshal(legacyManifest{HarnessVersion: "0.1.0", Files: hashes})
+		legacyData, err := json.Marshal(legacyManifest{Files: hashes})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -700,7 +703,7 @@ func TestLegacyMigrationPreservesProjectStateAndForeignManifest(t *testing.T) {
 		assertNotExists(t, filepath.Join(root, ".agents", "skills", "change-intake", "SKILL.md"))
 		assertNotExists(t, filepath.Join(root, ".agents", "workflows", "strict.yaml"))
 		migratedSkill := string(readTestFile(t, filepath.Join(root, ".agents", "skills", "autogo-change-intake", "SKILL.md")))
-		if !strings.Contains(migratedSkill, integrationCatalog.PackVersion) {
+		if !strings.Contains(migratedSkill, "\nname: autogo-") {
 			t.Errorf("Codex migration did not install prefixed skill: %q", migratedSkill)
 		}
 		migratedIndex := string(readTestFile(t, filepath.Join(root, filepath.FromSlash(oldIndexRelative))))
@@ -742,7 +745,6 @@ func TestLegacyMigrationResumesAfterNoMigrateRun(t *testing.T) {
 	legacyContent := []byte("old Codex skill\n")
 	writeTestFile(t, filepath.Join(root, filepath.FromSlash(legacyRelative)), legacyContent, 0o644)
 	legacyData, err := json.Marshal(legacyManifest{
-		HarnessVersion: "0.1.0",
 		Files: map[string]string{
 			legacyRelative: hashBytes(legacyContent),
 		},
@@ -768,11 +770,11 @@ func TestLegacyMigrationResumesAfterNoMigrateRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	if second.Partial() {
-		t.Fatalf("resumed v0.1.0 migration remained partial: %#v", second)
+		t.Fatalf("resumed legacy migration remained partial: %#v", second)
 	}
 	assertNotExists(t, filepath.Join(root, filepath.FromSlash(legacyRelative)))
 	got := string(readTestFile(t, filepath.Join(root, ".agents", "skills", "autogo-change-intake", "SKILL.md")))
-	if !strings.Contains(got, integrationCatalog.PackVersion) {
+	if !strings.Contains(got, "\nname: autogo-") {
 		t.Fatalf("resumed migration did not retain prefixed skill: %q", got)
 	}
 	assertNotExists(t, legacyManifestPath)

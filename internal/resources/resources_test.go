@@ -40,7 +40,7 @@ func Blocks() []Block {
 
 func TestCatalogShapeAndContent(t *testing.T) {
 	files := Files()
-	if got, want := len(files), 44; got != want {
+	if got, want := len(files), 43; got != want {
 		t.Fatalf("Files() count = %d, want %d", got, want)
 	}
 
@@ -88,6 +88,8 @@ func TestCatalogShapeAndContent(t *testing.T) {
 			"skills/<name>/SKILL.md",
 			"${CLAUDE_PROJECT_DIR}",
 			"Claude compatibility bridge",
+			"{{HARNESS_" + "VERSION}}",
+			"harness-" + "version",
 		} {
 			if strings.Contains(asset.Content, forbidden) {
 				t.Errorf("asset %q contains host-specific content %q", asset.Path, forbidden)
@@ -121,11 +123,11 @@ func TestCatalogShapeAndContent(t *testing.T) {
 	}
 }
 
-func TestChineseMVPPackMetadata(t *testing.T) {
+func TestChineseMVPCatalogMetadata(t *testing.T) {
 	if err := Validate(testPackRoot(t)); err != nil {
 		t.Fatal(err)
 	}
-	if testCatalog.PackName != "core" || testCatalog.PackVersion != "0.3.0" {
+	if testCatalog.PackName != "core" {
 		t.Fatalf("unexpected pack identity: %#v", testCatalog)
 	}
 	if testCatalog.Locale != DefaultLocale {
@@ -137,22 +139,11 @@ func TestChineseMVPPackMetadata(t *testing.T) {
 	if !validSHA256(testCatalog.Digest) {
 		t.Fatalf("invalid catalog digest: %q", testCatalog.Digest)
 	}
-	if err := testCatalog.SupportsAutogo("0.3.0"); err != nil {
-		t.Fatal(err)
-	}
-	if err := testCatalog.SupportsAutogo("0.2.9"); err == nil {
-		t.Fatal("older autogo unexpectedly accepted the pack")
-	}
-	versionData, err := os.ReadFile(filepath.Join(testPackRoot(t), "..", "VERSION"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.TrimSpace(string(versionData)) != testCatalog.PackVersion {
-		t.Fatalf("repository version %q does not match pack %q", strings.TrimSpace(string(versionData)), testCatalog.PackVersion)
-	}
 	for _, asset := range testCatalog.Files() {
-		if strings.Contains(asset.Content, "{{AUTOGO_VERSION}}") {
-			t.Errorf("asset %q retains binary-version token", asset.Path)
+		for _, token := range []string{"{{AUTOGO_" + "VERSION}}", "{{HARNESS_" + "VERSION}}"} {
+			if strings.Contains(asset.Content, token) {
+				t.Errorf("asset %q retains version token %q", asset.Path, token)
+			}
 		}
 	}
 }
@@ -218,7 +209,6 @@ func TestSkillRoutingLivesOnlyInRootContract(t *testing.T) {
 	render := strings.NewReplacer(
 		"{{AGENT_DIR}}", ".agent-test",
 		"{{INSTRUCTIONS_FILE}}", "INSTRUCTIONS.md",
-		"{{HARNESS_VERSION}}", "test-version",
 	)
 
 	var rootContract string
@@ -390,7 +380,6 @@ func TestSkillNamesFollowAgentSkillsSpecification(t *testing.T) {
 	render := strings.NewReplacer(
 		"{{AGENT_DIR}}", ".agent-test",
 		"{{INSTRUCTIONS_FILE}}", "INSTRUCTIONS.md",
-		"{{HARNESS_VERSION}}", "test-version",
 	)
 	legacyNames := make([]string, 0, 20)
 	for _, asset := range Files() {
@@ -415,6 +404,29 @@ func TestSkillNamesFollowAgentSkillsSpecification(t *testing.T) {
 		}
 		if !strings.Contains(asset.Content, "\nname: "+skillName+"\n") {
 			t.Errorf("skill %q front matter name does not match its directory", skillName)
+		}
+		frontMatterParts := strings.SplitN(asset.Content, "---\n", 3)
+		if len(frontMatterParts) != 3 {
+			t.Errorf("skill %q has invalid front matter delimiters", skillName)
+		} else {
+			keys := make(map[string]struct{})
+			for _, line := range strings.Split(strings.TrimSpace(frontMatterParts[1]), "\n") {
+				key, _, ok := strings.Cut(line, ":")
+				if !ok {
+					t.Errorf("skill %q has invalid front matter line %q", skillName, line)
+					continue
+				}
+				keys[strings.TrimSpace(key)] = struct{}{}
+			}
+			if _, ok := keys["name"]; !ok {
+				t.Errorf("skill %q front matter has no name", skillName)
+			}
+			if _, ok := keys["description"]; !ok {
+				t.Errorf("skill %q front matter has no description", skillName)
+			}
+			if len(keys) != 2 {
+				t.Errorf("skill %q front matter keys = %v, want only name and description", skillName, keys)
+			}
 		}
 		legacyNames = append(legacyNames, strings.TrimPrefix(skillName, "autogo-"))
 	}
@@ -521,7 +533,6 @@ func TestExternalCatalogContentHasNoSourceEscapes(t *testing.T) {
 	render := strings.NewReplacer(
 		"{{AGENT_DIR}}", ".agent-test",
 		"{{INSTRUCTIONS_FILE}}", "INSTRUCTIONS.md",
-		"{{HARNESS_VERSION}}", "test-version",
 	)
 	assertDecoded := func(name, content string) {
 		t.Helper()
@@ -572,7 +583,6 @@ func TestEmbeddedPythonHelpersCompileAfterRendering(t *testing.T) {
 	render := strings.NewReplacer(
 		"{{AGENT_DIR}}", ".agent-test",
 		"{{INSTRUCTIONS_FILE}}", "INSTRUCTIONS.md",
-		"{{HARNESS_VERSION}}", "test-version",
 	)
 	for _, asset := range Files() {
 		if !strings.HasSuffix(asset.Path, ".py") {

@@ -1,12 +1,6 @@
 ---
 name: autogo-solution-design
 description: "设计满足 Spec 的最小系统方案，覆盖组件、契约、状态、失败和回滚；在跨组件或从零建设时使用。"
-metadata:
-  harness-version: "{{HARNESS_VERSION}}"
-  harness-type: "writer"
-  risk-ceiling: "R3"
-  group: "design"
-  native-agent-first: "true"
 ---
 # autogo-solution-design
 ## 目标

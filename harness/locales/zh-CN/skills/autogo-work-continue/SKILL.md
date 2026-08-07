@@ -1,12 +1,6 @@
 ---
 name: autogo-work-continue
 description: "从 Git、代码、测试和持久制品恢复真实状态并继续工作；在用户要求继续、显式调用 autogo-work-continue 或会话中断后使用。"
-metadata:
-  harness-version: "{{HARNESS_VERSION}}"
-  harness-type: "orchestrator"
-  risk-ceiling: "R3"
-  group: "work"
-  native-agent-first: "true"
 ---
 # autogo-work-continue
 ## 目标

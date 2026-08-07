@@ -1,12 +1,6 @@
 ---
 name: autogo-tdd
 description: "用失败测试、最小实现和安全重构交付可测试行为；在新增行为、修复可复现 Bug 或保护重构时使用。"
-metadata:
-  harness-version: "{{HARNESS_VERSION}}"
-  harness-type: "strategy"
-  risk-ceiling: "R2"
-  group: "implementation"
-  native-agent-first: "true"
 ---
 # autogo-tdd
 ## 目标

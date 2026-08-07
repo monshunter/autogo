@@ -1,8 +1,6 @@
 {
   "schema_version": 1,
   "name": "core",
-  "version": "0.3.0",
-  "minimum_autogo_version": "0.3.0",
   "default_locale": "zh-CN",
   "supported_locales": [
     "zh-CN"
@@ -27,18 +25,7 @@
       "target": "README.md",
       "mode": "0644",
       "digests": {
-        "zh-CN": "62ce7d71ce334d00531f7a7da0a0ef9553cf8c277313aeb0b476106e42dd9770"
-      }
-    },
-    {
-      "id": "VERSION",
-      "kind": "file",
-      "scope": "locale",
-      "source": "VERSION",
-      "target": "VERSION",
-      "mode": "0644",
-      "digests": {
-        "zh-CN": "48cab7a4b4532d580abd9409d26fe8942b41916ad6917b5a27a1bb1da42581c9"
+        "zh-CN": "56d2f7117cbe89ea80212930b18597d5aafd240828f3160e457c2905570ed6ea"
       }
     },
     {
@@ -82,7 +69,7 @@
       "target": "internal/README.md",
       "mode": "0644",
       "digests": {
-        "zh-CN": "96a5df3d7e6dc1386b80461e92ca57b582d3a3357f861f96f8ea92fd72ccd6ec"
+        "zh-CN": "89a2a4b132c42667f0c60338609cfed8f847620cc0b3e6238b87304dfa9a0641"
       }
     },
     {
@@ -115,7 +102,7 @@
       "target": "internal/validate_harness.py",
       "mode": "0755",
       "digests": {
-        "common": "ae7c1d170e6110e0fc2478bf2ce90cb3912a46bb5834eb370e141bcee86d0b55"
+        "common": "9fb08a6286b98a642eaec845da1dbf618266f35bad8f4fa0827fe4b790c42ecc"
       }
     },
     {
@@ -126,7 +113,7 @@
       "target": "skills/autogo-bug-report/SKILL.md",
       "mode": "0644",
       "digests": {
-        "zh-CN": "3603b6f75c3f31c7340558f35fe0417dd45ba0c5e970b0c5b97fda93271a4fca"
+        "zh-CN": "fd3f295522383ab09351c1df261fc90af537579b5fd5151badaafce50f6c227f"
       }
     },
     {
@@ -137,7 +124,7 @@
       "target": "skills/autogo-change-close/SKILL.md",
       "mode": "0644",
       "digests": {
-        "zh-CN": "0b2f7d9455ade89359eabdac54a5d9d3da77de838a5e3c409be90843e2b56047"
+        "zh-CN": "e773305fe7dc9fe7c4ae0e1e334fbe991a2263b1c87d8f43a2a4b9f02207d1f6"
       }
     },
     {
@@ -148,7 +135,7 @@
       "target": "skills/autogo-change-implement/SKILL.md",
       "mode": "0644",
       "digests": {
-        "zh-CN": "e87704d4315120cf9bd0937fc5c1458eb39a507456fe33272355b1f6139d05f0"
+        "zh-CN": "1361ef9b04cb5d3d1338680294c3637de67ceff7ad3649a5d3d8a0a17d3196fe"
       }
     },
     {
@@ -159,7 +146,7 @@
       "target": "skills/autogo-change-intake/SKILL.md",
       "mode": "0644",
       "digests": {
-        "zh-CN": "46f718f00a4149eff3156803cc67ac9e1cf582c639ea31147909f85498eaa783"
+        "zh-CN": "d4d2d433b842ad38ba7186e4a6dad2af9639d89852a6a33c8cf6f7c23434f24e"
       }
     },
     {
@@ -170,7 +157,7 @@
       "target": "skills/autogo-change-review/SKILL.md",
       "mode": "0644",
       "digests": {
-        "zh-CN": "0a00114db5f46c0d5c951c5932ce94c5a3009125ff5d0d05df44a80cbc996e1b"
+        "zh-CN": "62c36e957595afcc8861c1ad6a984ffc9645ea1996960df0ab866c8ac9ca09f5"
       }
     },
     {
@@ -181,7 +168,7 @@
       "target": "skills/autogo-deploy/SKILL.md",
       "mode": "0644",
       "digests": {
-        "zh-CN": "0e94b5dcd8cc5d13452dd18cc6698358535adfb2978ee6217347f76e25654511"
+        "zh-CN": "ca3d46942b282fd182399ed2bacbc2ba55b2a07ac7df4e8e6a050bdd402e555a"
       }
     },
     {
@@ -192,7 +179,7 @@
       "target": "skills/autogo-design-review/SKILL.md",
       "mode": "0644",
       "digests": {
-        "zh-CN": "b9a62ea9ea2f81b4638ceb8c8ae8cb1a37bd96a4fcb3460a845a7febef927771"
+        "zh-CN": "56b64adf869850d22bd64556476633b105c8f2c317b7832fdb3c3d8cce5dbbf7"
       }
     },
     {
@@ -203,7 +190,7 @@
       "target": "skills/autogo-e2e-run/SKILL.md",
       "mode": "0644",
       "digests": {
-        "zh-CN": "5dda3395acb423826cef6c2b3bf508d043dfc61b037350832853f7f102d1173b"
+        "zh-CN": "55618bd21a111cab994a0f4d1da3c21d031009df257fe9c280aa19022078a919"
       }
     },
     {
@@ -214,7 +201,7 @@
       "target": "skills/autogo-env-manage/SKILL.md",
       "mode": "0644",
       "digests": {
-        "zh-CN": "119aaf16062273480aa172e82a6c09b5dd41e80e7fff9f98f3a4768fc176836a"
+        "zh-CN": "f3ef2b97213bb568f1b0f72707fb68a966dc00a70720879565dbfae0d1897a03"
       }
     },
     {
@@ -225,7 +212,7 @@
       "target": "skills/autogo-harness-evolve/SKILL.md",
       "mode": "0644",
       "digests": {
-        "zh-CN": "1899206bdde52087304d7ee2d8128431f9130e7936ed76712f4c8ea857fd19c1"
+        "zh-CN": "16ae7cd7bb9b6027e3f8c330769ed81ae3de864948d9a279b90a08848221fdaf"
       }
     },
     {
@@ -236,7 +223,7 @@
       "target": "skills/autogo-harness-init/SKILL.md",
       "mode": "0644",
       "digests": {
-        "zh-CN": "64b9ffc23e6a8efc8f88b9a2bd4fd78bfe1399cb9e20d430892c10592e4fa98d"
+        "zh-CN": "7ce23ddce16234872a3cf6b5982d69ae77879d3677d5766b7186a8295da02165"
       }
     },
     {
@@ -247,7 +234,7 @@
       "target": "skills/autogo-investigate/SKILL.md",
       "mode": "0644",
       "digests": {
-        "zh-CN": "73d0c53deadde3a1c88d6b709f351de38d158c3e9d8e196b0f34fef72ba6f29a"
+        "zh-CN": "c54588ea287ebbf1701497cc0b2b39d7e980245838c28e0c5f22d2cd42184c30"
       }
     },
     {
@@ -258,7 +245,7 @@
       "target": "skills/autogo-plan-review/SKILL.md",
       "mode": "0644",
       "digests": {
-        "zh-CN": "81988c9046c2e0e19037df901c8a005e8052f80fee453178d17fb181e36663b9"
+        "zh-CN": "63f0f9a29060a209ad2a0824999b621dccb1f3cd69d0cec9af462abd53275090"
       }
     },
     {
@@ -269,7 +256,7 @@
       "target": "skills/autogo-plan-write/SKILL.md",
       "mode": "0644",
       "digests": {
-        "zh-CN": "3feacd9b2b65361741c90aa9d338d23c2736e52ad5d667a90541a1007f7bf1f3"
+        "zh-CN": "c034c170ab60a6b65cd80d592c91a36c696db1b294202b1437a5227ad20f154a"
       }
     },
     {
@@ -280,7 +267,7 @@
       "target": "skills/autogo-session-review/SKILL.md",
       "mode": "0644",
       "digests": {
-        "zh-CN": "7961c8186ade1f21da1f9bc5016dccd45fe78cc5b418c41dcba60b7154048965"
+        "zh-CN": "a91e372fd786257b5fe617a79ecf84c7eb8d500923eb1b590249ab23223ba343"
       }
     },
     {
@@ -291,7 +278,7 @@
       "target": "skills/autogo-solution-design/SKILL.md",
       "mode": "0644",
       "digests": {
-        "zh-CN": "5742e39b079d84e17c751c6f49736c019d66724733a9a2fb3350aa9c2c90eda7"
+        "zh-CN": "e2e1f25089548059498bc9078d679a76a18fcd5b44d325c420b22c1beef410de"
       }
     },
     {
@@ -302,7 +289,7 @@
       "target": "skills/autogo-spec-review/SKILL.md",
       "mode": "0644",
       "digests": {
-        "zh-CN": "721e9784059289d048939c387f5519c3d6b533abf61a96c21ccb6c3f4ee7bb1f"
+        "zh-CN": "2f3c14d965d6a4940c0be1f679cbf84707dfd69b63f91557dd287e472087818a"
       }
     },
     {
@@ -313,7 +300,7 @@
       "target": "skills/autogo-spec-write/SKILL.md",
       "mode": "0644",
       "digests": {
-        "zh-CN": "c113ba43b2401f66a77da51fcb9b8b169bbc865abf544f7bc77258401bbdf363"
+        "zh-CN": "92eae453bc2ce6083859d3169fcef63ef17b6d845e87e3834449d3d1aae19f70"
       }
     },
     {
@@ -324,7 +311,7 @@
       "target": "skills/autogo-tdd/SKILL.md",
       "mode": "0644",
       "digests": {
-        "zh-CN": "aa454c7ce1df9126843aaae81f4cc771ecc9dbbb05762f6cd98101f677db11fc"
+        "zh-CN": "3ec21305c14796221a6b47b17e66fa4549ebea2b70e5b87a87e0fb4cdfaeddd2"
       }
     },
     {
@@ -335,7 +322,7 @@
       "target": "skills/autogo-work-continue/SKILL.md",
       "mode": "0644",
       "digests": {
-        "zh-CN": "3e528b0845573b5f7c52deec178ef13e020f9e562ec8e2bb01b85c0baac9a568"
+        "zh-CN": "00b1b3d923cc3d524105485cf8061811dadcef76b2d740379bd28dd0327996b5"
       }
     },
     {

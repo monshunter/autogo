@@ -1,12 +1,6 @@
 ---
 name: autogo-env-manage
 description: "发现并安全管理项目测试与运行环境；在 Docker、Kubernetes、数据库或外部依赖需要操作时使用。"
-metadata:
-  harness-version: "{{HARNESS_VERSION}}"
-  harness-type: "executor"
-  risk-ceiling: "R3"
-  group: "operations"
-  native-agent-first: "true"
 ---
 # autogo-env-manage
 ## 目标

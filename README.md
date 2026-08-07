@@ -9,7 +9,7 @@ v0.3.0 的主要变化：
 - Skills、模板、治理区块、工作流和辅助脚本从 Go raw string 迁移到独立 `harness/` 资源包；
 - `make install` 把二进制安装到 Go 的 binary 路径，并将完整资源包整体替换到 `~/.autogo/harness/`；
 - `--lang` 是全局 Harness 语言参数，MVP 默认且仅发行 `zh-CN`，英文翻译留待 MVP 完成后；
-- 二进制版本、Harness 版本和资源 catalog digest 分别记录，不再把资源内容绑定到 Go 编译；
+- Harness 不维护版本号；安装 Manifest 只记录 AutoGo 版本、语言和资源 catalog digest；
 - 默认适配 Codex，也可以通过参数选择 Claude Code；
 - 同一项目可以同时安装两种 Agent 适配，二者分别管理；
 - 只支持 macOS 和 Linux。
@@ -138,13 +138,12 @@ AutoGo 维护一套通用 Harness 资源。Agent 参数只决定目标路径、�
 
 ### 3.1 Codex
 
-Codex 是默认 Agent。首次安装的最小结果：
+Codex 是默认 Agent。`autogo -i` 始终安装完整 Harness，结果为：
 
 ```text
 project/
 ├── AGENTS.md
 ├── .agents/
-│   ├── VERSION
 │   ├── README.md
 │   ├── INDEX.md
 │   ├── skills/autogo-<name>/SKILL.md
@@ -166,7 +165,6 @@ Claude Code 使用自己的发现路径和治理文件名：
 project/
 ├── CLAUDE.md
 ├── .claude/
-│   ├── VERSION
 │   ├── README.md
 │   ├── INDEX.md
 │   ├── skills/autogo-<name>/SKILL.md
@@ -180,7 +178,7 @@ project/
     └── README.md
 ```
 
-两种适配都直接安装 20 个完整 Skill。所有 Skill 的目录名和 frontmatter `name` 都使用 `autogo-` 前缀，例如 `autogo-change-intake`，避免与项目或其他发行方的同名 Skill 冲突。[Agent Skills 规范](https://agentskills.io/specification)只允许小写字母、数字和连字符，且名称必须匹配直接父目录，因此不使用 `autogo/<group>/<name>` 多级形式。Claude Code 的 Skill 不再是指向 `.agents/skills/` 的包装文件，也不额外安装 `continue` 或 `evo` 别名 Skill。
+两种适配都直接安装 catalog 中的全部材料，包括 20 个完整 Skill、工作流、模板和辅助脚本；不存在“简洁版/完整版”安装模式，也不会随着项目推进再切换 Harness 版本。所有 Skill 的目录名和 frontmatter `name` 都使用 `autogo-` 前缀，例如 `autogo-change-intake`，避免与项目或其他发行方的同名 Skill 冲突。[Agent Skills 规范](https://agentskills.io/specification)只要求用于发现与触发的 `name` 和 `description`，因此 AutoGo Skill 不再携带自定义 `metadata`。Claude Code 的 Skill 不再是指向 `.agents/skills/` 的包装文件，也不额外安装 `continue` 或 `evo` 别名 Skill。
 
 ### 3.3 同项目共存
 
@@ -229,14 +227,14 @@ Harness 引导 Agent 完成：
 首次进入已安装 Harness 的项目时，可以告诉 Agent：
 
 ```text
-"按 autogo-harness-init 理解并最小化初始化当前项目，然后继续这个需求。"
+"按 autogo-harness-init 理解当前项目并初始化必要的项目事实，然后继续这个需求。"
 ```
 
 `autogo-harness-init` 会先读取真实项目，只在确有领域特殊性时创建局部治理文件，并只在当前任务需要时创建 docs 工作区。
 
-## 5. 最小安装边界
+## 5. 完整 Harness 与项目状态边界
 
-首次安装不创建：
+“完整安装”指治理区块、全部 Skill、工作流、模板和辅助脚本一次性全部安装。项目任务状态和项目专属规则必须来自真实工作，不能由安装器提前伪造，因此首次安装仍不创建：
 
 ```text
 ./harness
@@ -291,11 +289,11 @@ AutoGo 使用托管区块和 SHA-256 Manifest：
 2. 只更新 AutoGo 自己的托管区块；
 3. 管理文件未被修改时可以安全升级；
 4. 本地修改默认保留，不会静默覆盖；
-5. 上游版本与本地修改冲突时，候选文件写入 `.autogo/conflicts/`；
+5. 当前资源与本地修改冲突时，候选文件写入 `.autogo/conflicts/`；
 6. 强制替换或迁移前，原文件备份到 `.autogo/backups/`；
 7. Manifest 只记录安装生命周期，不参与 Agent 的任务编排。
 
-Manifest 同时记录 `autogo_version`、`harness_pack`、`harness_version`、`locale` 和 `catalog_digest`。路径、托管区块名和哈希格式会按所选 Agent 的当前资源清单严格校验；旧 schema 1 Manifest 可就地升级。资源改名或删除时使用显式历史 tombstone，先备份再清理，不能借 Manifest 删除任意项目文件。
+Manifest 记录 `autogo_version`、`harness_pack`、`locale` 和 `catalog_digest`，不记录 Harness 版本。路径、托管区块名和哈希格式会按所选 Agent 的当前资源清单严格校验；旧 schema 1 Manifest 可就地升级。资源改名或删除时使用显式历史 tombstone，先备份再清理，不能借 Manifest 删除任意项目文件。
 
 默认安装会迁移归属和哈希可以安全确认的旧 Harness 控制面，同时保留：
 
@@ -324,7 +322,7 @@ Harness 材料直接维护在 `harness/`：`pack.json` 声明资源 ID、类型�
 
 - `build_index.py`：更新 docs 工作区索引；
 - `resolve_agents.py`：解析受影响路径的治理规则链；
-- `validate_harness.py`：检查最小结构、Progress 生命周期标记、Plan/Spec 模板关系、Skill 契约和遗留 Runtime。
+- `validate_harness.py`：检查完整 Harness 资源、Progress 生命周期标记、Plan/Spec 模板关系、Skill 契约和遗留 Runtime。
 
 安装和更新不依赖 Python。只有 Agent 实际调用这些辅助脚本时才需要 Python 3；辅助脚本只使用 Python 标准库。Agent 无法运行脚本时，应直接完成等价操作。
 

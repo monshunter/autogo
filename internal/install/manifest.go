@@ -81,18 +81,17 @@ type blockRecord struct {
 }
 
 type manifest struct {
-	Owner          string                 `json:"owner"`
-	SchemaVersion  int                    `json:"schema_version"`
-	AutogoVersion  string                 `json:"autogo_version"`
-	HarnessPack    string                 `json:"harness_pack"`
-	HarnessVersion string                 `json:"harness_version"`
-	Locale         string                 `json:"locale"`
-	CatalogDigest  string                 `json:"catalog_digest"`
-	Agent          string                 `json:"agent"`
-	InstalledAt    string                 `json:"installed_at"`
-	ManagedFiles   map[string]string      `json:"managed_files"`
-	ManagedBlocks  map[string]blockRecord `json:"managed_blocks"`
-	Notes          []string               `json:"notes"`
+	Owner         string                 `json:"owner"`
+	SchemaVersion int                    `json:"schema_version"`
+	AutogoVersion string                 `json:"autogo_version"`
+	HarnessPack   string                 `json:"harness_pack"`
+	Locale        string                 `json:"locale"`
+	CatalogDigest string                 `json:"catalog_digest"`
+	Agent         string                 `json:"agent"`
+	InstalledAt   string                 `json:"installed_at"`
+	ManagedFiles  map[string]string      `json:"managed_files"`
+	ManagedBlocks map[string]blockRecord `json:"managed_blocks"`
+	Notes         []string               `json:"notes"`
 }
 
 func manifestRelative(agentName string) string {
@@ -101,17 +100,16 @@ func manifestRelative(agentName string) string {
 
 func newManifest(agentName, autogoVersion string, catalog resources.Catalog) manifest {
 	return manifest{
-		Owner:          manifestOwner,
-		SchemaVersion:  manifestSchema,
-		AutogoVersion:  autogoVersion,
-		HarnessPack:    catalog.PackName,
-		HarnessVersion: catalog.PackVersion,
-		Locale:         catalog.Locale,
-		CatalogDigest:  catalog.Digest,
-		Agent:          agentName,
-		InstalledAt:    time.Now().UTC().Format(time.RFC3339),
-		ManagedFiles:   make(map[string]string),
-		ManagedBlocks:  make(map[string]blockRecord),
+		Owner:         manifestOwner,
+		SchemaVersion: manifestSchema,
+		AutogoVersion: autogoVersion,
+		HarnessPack:   catalog.PackName,
+		Locale:        catalog.Locale,
+		CatalogDigest: catalog.Digest,
+		Agent:         agentName,
+		InstalledAt:   time.Now().UTC().Format(time.RFC3339),
+		ManagedFiles:  make(map[string]string),
+		ManagedBlocks: make(map[string]blockRecord),
 		Notes: []string{
 			"autogo is an installation lifecycle tool, not a project task runtime.",
 			"Project artifacts and lazily created Harness state remain project-owned.",
@@ -150,10 +148,9 @@ func loadManifest(root, agentName string, catalog resources.Catalog) (manifest, 
 	}
 	if value.SchemaVersion == legacyManifestSchema {
 		value.HarnessPack = resources.PackName
-		value.HarnessVersion = value.AutogoVersion
 		value.Locale = resources.DefaultLocale
 	} else {
-		if value.HarnessPack == "" || value.HarnessVersion == "" || value.Locale == "" || !validSHA256(value.CatalogDigest) {
+		if value.HarnessPack == "" || value.Locale == "" || !validSHA256(value.CatalogDigest) {
 			return manifest{}, false, fmt.Errorf("manifest %s has incomplete Harness pack provenance", relative)
 		}
 		if value.HarnessPack != resources.PackName {

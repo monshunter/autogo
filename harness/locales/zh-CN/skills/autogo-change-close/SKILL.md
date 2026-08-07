@@ -1,12 +1,6 @@
 ---
 name: autogo-change-close
 description: "对账验收、Evidence、进度、Journal 和 Commit，形成可恢复检查点；在变更准备完成或收口时使用。"
-metadata:
-  harness-version: "{{HARNESS_VERSION}}"
-  harness-type: "lifecycle"
-  risk-ceiling: "R3"
-  group: "lifecycle"
-  native-agent-first: "true"
 ---
 # autogo-change-close
 ## 目标

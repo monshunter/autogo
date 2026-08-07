@@ -1,12 +1,6 @@
 ---
 name: autogo-harness-evolve
 description: "基于重复证据提出并验证受控 Harness Evolution Proposal；在用户显式调用 autogo-harness-evolve 或流程缺陷反复出现时使用。"
-metadata:
-  harness-version: "{{HARNESS_VERSION}}"
-  harness-type: "orchestrator"
-  risk-ceiling: "R3"
-  group: "harness"
-  native-agent-first: "true"
 ---
 # autogo-harness-evolve
 ## 目标

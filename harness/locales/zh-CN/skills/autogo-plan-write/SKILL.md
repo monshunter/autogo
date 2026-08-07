@@ -1,12 +1,6 @@
 ---
 name: autogo-plan-write
 description: "维护管理子 Spec 的父 Plan，并把目标和设计转换为可执行、可验证、可恢复的步骤；在任务拆解或复杂变更前使用。"
-metadata:
-  harness-version: "{{HARNESS_VERSION}}"
-  harness-type: "writer"
-  risk-ceiling: "R3"
-  group: "plan"
-  native-agent-first: "true"
 ---
 # autogo-plan-write
 ## 目标
