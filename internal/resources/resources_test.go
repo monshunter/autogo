@@ -1,6 +1,9 @@
 package resources
 
 import (
+	"encoding/json"
+	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path"
@@ -9,6 +12,32 @@ import (
 	"strings"
 	"testing"
 )
+
+var testCatalog Catalog
+
+func TestMain(main *testing.M) {
+	_, filename, _, ok := runtime.Caller(0)
+	if !ok {
+		fmt.Fprintln(os.Stderr, "resolve resources test source path")
+		os.Exit(1)
+	}
+	root := filepath.Clean(filepath.Join(filepath.Dir(filename), "..", "..", "harness"))
+	catalog, err := Load(root, DefaultLocale)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "load test Harness pack: %v\n", err)
+		os.Exit(1)
+	}
+	testCatalog = catalog
+	os.Exit(main.Run())
+}
+
+func Files() []Asset {
+	return testCatalog.Files()
+}
+
+func Blocks() []Block {
+	return testCatalog.Blocks()
+}
 
 func TestCatalogShapeAndContent(t *testing.T) {
 	files := Files()
@@ -93,12 +122,113 @@ func TestCatalogShapeAndContent(t *testing.T) {
 	}
 }
 
+func TestChineseMVPPackMetadata(t *testing.T) {
+	if err := Validate(testPackRoot(t)); err != nil {
+		t.Fatal(err)
+	}
+	if testCatalog.PackName != "core" || testCatalog.PackVersion != "0.3.0" {
+		t.Fatalf("unexpected pack identity: %#v", testCatalog)
+	}
+	if testCatalog.Locale != DefaultLocale {
+		t.Fatalf("unexpected MVP locale: %q", testCatalog.Locale)
+	}
+	if DefaultLocale != "zh-CN" {
+		t.Fatalf("default locale = %q, want zh-CN", DefaultLocale)
+	}
+	if !validSHA256(testCatalog.Digest) {
+		t.Fatalf("invalid catalog digest: %q", testCatalog.Digest)
+	}
+	if err := testCatalog.SupportsAutogo("0.3.0"); err != nil {
+		t.Fatal(err)
+	}
+	if err := testCatalog.SupportsAutogo("0.2.9"); err == nil {
+		t.Fatal("older autogo unexpectedly accepted the pack")
+	}
+	versionData, err := os.ReadFile(filepath.Join(testPackRoot(t), "..", "VERSION"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(string(versionData)) != testCatalog.PackVersion {
+		t.Fatalf("repository version %q does not match pack %q", strings.TrimSpace(string(versionData)), testCatalog.PackVersion)
+	}
+	for _, asset := range testCatalog.Files() {
+		if strings.Contains(asset.Content, "{{AUTOGO_VERSION}}") {
+			t.Errorf("asset %q retains binary-version token", asset.Path)
+		}
+	}
+}
+
+func TestLoadRejectsUnavailableEnglishLocale(t *testing.T) {
+	root := testPackRoot(t)
+	if _, err := Load(root, "en-US"); err == nil || !strings.Contains(err.Error(), "supported: zh-CN") {
+		t.Fatalf("English MVP rejection = %v", err)
+	}
+}
+
+func TestLoadRejectsCorruptAndSymlinkedResources(t *testing.T) {
+	t.Run("checksum mismatch", func(t *testing.T) {
+		root := copyTestPack(t)
+		path := filepath.Join(root, "locales", "zh-CN", "README.md")
+		if err := os.WriteFile(path, []byte("corrupt\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Load(root, DefaultLocale); err == nil || !strings.Contains(err.Error(), "checksum mismatch") {
+			t.Fatalf("corrupt resource error = %v", err)
+		}
+	})
+
+	t.Run("symlink", func(t *testing.T) {
+		root := copyTestPack(t)
+		path := filepath.Join(root, "locales", "zh-CN", "README.md")
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(filepath.Join(testPackRoot(t), "locales", "zh-CN", "README.md"), path); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Load(root, DefaultLocale); err == nil || !strings.Contains(err.Error(), "symlink") {
+			t.Fatalf("symlinked resource error = %v", err)
+		}
+	})
+}
+
+func TestResolveInstalledPackRoot(t *testing.T) {
+	home := t.TempDir()
+	installed := filepath.Join(home, "packs", PackName, testCatalog.PackVersion)
+	copyDirectory(t, testPackRoot(t), installed)
+	active := activePack{Version: testCatalog.PackVersion}
+	data, err := json.MarshalIndent(active, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	activePath := filepath.Join(home, "packs", PackName, "active.json")
+	if err := os.WriteFile(activePath, append(data, '\n'), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(ResourceRootEnvironment, "")
+	t.Setenv(HomeEnvironment, home)
+	resolved, err := ResolveRoot("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := filepath.EvalSymlinks(installed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resolved != want {
+		t.Fatalf("resolved root = %q, want %q", resolved, want)
+	}
+	if _, err := Load(resolved, "zh"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestSkillRoutingLivesOnlyInRootContract(t *testing.T) {
 	const routeHeading = "## 后续路由"
 	render := strings.NewReplacer(
 		"{{AGENT_DIR}}", ".agent-test",
 		"{{INSTRUCTIONS_FILE}}", "INSTRUCTIONS.md",
-		"{{AUTOGO_VERSION}}", "test-version",
+		"{{HARNESS_VERSION}}", "test-version",
 	)
 
 	var rootContract string
@@ -270,7 +400,7 @@ func TestSkillNamesFollowAgentSkillsSpecification(t *testing.T) {
 	render := strings.NewReplacer(
 		"{{AGENT_DIR}}", ".agent-test",
 		"{{INSTRUCTIONS_FILE}}", "INSTRUCTIONS.md",
-		"{{AUTOGO_VERSION}}", "test-version",
+		"{{HARNESS_VERSION}}", "test-version",
 	)
 	legacyNames := make([]string, 0, 20)
 	for _, asset := range Files() {
@@ -381,13 +511,27 @@ func TestSourceDoesNotContainLegacyBacktickMarker(t *testing.T) {
 	}
 }
 
-func TestCatalogContentDecodesSourceEscapes(t *testing.T) {
+func TestHarnessBodiesAreNotGoPackages(t *testing.T) {
+	_, filename, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("resolve resources test source path")
+	}
+	resourceCodeRoot := filepath.Dir(filename)
+	for _, directory := range []string{"blocks", "guides", "helpers", "skills", "templates", "workflows"} {
+		path := filepath.Join(resourceCodeRoot, directory)
+		if _, err := os.Stat(path); !os.IsNotExist(err) {
+			t.Errorf("Harness material Go package still exists at %s: %v", path, err)
+		}
+	}
+}
+
+func TestExternalCatalogContentHasNoSourceEscapes(t *testing.T) {
 	encodedBacktick := "\\" + "u0060"
 	legacyMarker := "{{AUTO" + "GO_RAW_BACKTICK}}"
 	render := strings.NewReplacer(
 		"{{AGENT_DIR}}", ".agent-test",
 		"{{INSTRUCTIONS_FILE}}", "INSTRUCTIONS.md",
-		"{{AUTOGO_VERSION}}", "test-version",
+		"{{HARNESS_VERSION}}", "test-version",
 	)
 	assertDecoded := func(name, content string) {
 		t.Helper()
@@ -438,7 +582,7 @@ func TestEmbeddedPythonHelpersCompileAfterRendering(t *testing.T) {
 	render := strings.NewReplacer(
 		"{{AGENT_DIR}}", ".agent-test",
 		"{{INSTRUCTIONS_FILE}}", "INSTRUCTIONS.md",
-		"{{AUTOGO_VERSION}}", "test-version",
+		"{{HARNESS_VERSION}}", "test-version",
 	)
 	for _, asset := range Files() {
 		if !strings.HasSuffix(asset.Path, ".py") {
@@ -495,4 +639,58 @@ func containsBareSkillName(content, skillName string) bool {
 
 func skillNameCharacter(character byte) bool {
 	return character == '-' || character >= 'a' && character <= 'z' || character >= '0' && character <= '9'
+}
+
+func testPackRoot(t *testing.T) string {
+	t.Helper()
+	_, filename, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("resolve resources test source path")
+	}
+	return filepath.Clean(filepath.Join(filepath.Dir(filename), "..", "..", "harness"))
+}
+
+func copyTestPack(t *testing.T) string {
+	t.Helper()
+	root := filepath.Join(t.TempDir(), "pack")
+	copyDirectory(t, testPackRoot(t), root)
+	return root
+}
+
+func copyDirectory(t *testing.T, source, target string) {
+	t.Helper()
+	err := filepath.Walk(source, func(path string, info os.FileInfo, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		relative, err := filepath.Rel(source, path)
+		if err != nil {
+			return err
+		}
+		destination := filepath.Join(target, relative)
+		if info.IsDir() {
+			return os.MkdirAll(destination, info.Mode().Perm())
+		}
+		input, err := os.Open(path)
+		if err != nil {
+			return err
+		}
+		defer input.Close()
+		if err := os.MkdirAll(filepath.Dir(destination), 0o755); err != nil {
+			return err
+		}
+		output, err := os.OpenFile(destination, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, info.Mode().Perm())
+		if err != nil {
+			return err
+		}
+		_, copyErr := io.Copy(output, input)
+		closeErr := output.Close()
+		if copyErr != nil {
+			return copyErr
+		}
+		return closeErr
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 }

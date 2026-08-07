@@ -1,0 +1,20 @@
+# Personal Agent Harness
+
+本目录为原生 Agent 提供工程原则、Skill、工作流参考、模板和可选确定性辅助脚本。
+
+## 关键边界
+
+- 所选原生 Agent 是唯一控制面；
+- 不安装项目根 `./harness`，不要求用户执行 Work/Doc/Component CRUD；
+- Skills 根据上下文自动维护必要的文档和进度；
+- `{{AGENT_DIR}}/internal/` 只提供可选机械辅助，不负责策略和编排；
+- `PROGRESS.md`、`WORKGRAPH.yaml` 和 docs 子工作区均按风险懒创建。
+
+## 入口
+
+- 工程治理：项目根 `{{INSTRUCTIONS_FILE}}` 的 Harness 托管区块；
+- 规范 Skills：`{{AGENT_DIR}}/skills/autogo-<name>/SKILL.md`；
+- 风险工作流：`{{AGENT_DIR}}/workflows/RISK-WORKFLOWS.md`；
+- Skill 图谱：项目根 `{{INSTRUCTIONS_FILE}}` 的“标准运行循环与 Skill 路由”章节；
+- 模板：`{{AGENT_DIR}}/templates/`；
+- 内部辅助：`{{AGENT_DIR}}/internal/`。

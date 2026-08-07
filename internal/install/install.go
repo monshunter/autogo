@@ -20,6 +20,8 @@ type Options struct {
 	Target          string
 	Agent           string
 	AutogoVersion   string
+	ResourceRoot    string
+	Locale          string
 	DryRun          bool
 	Force           bool
 	NoMigrateLegacy bool
@@ -28,6 +30,8 @@ type Options struct {
 type Report struct {
 	Target          string
 	Agent           string
+	HarnessVersion  string
+	Locale          string
 	DryRun          bool
 	TargetMissing   bool
 	Created         []string
@@ -71,14 +75,15 @@ type renderedBlock struct {
 	hash     string
 }
 
-func renderCatalog(adapter agent.Adapter, autogoVersion string) ([]renderedFile, []renderedBlock, error) {
-	files := make([]renderedFile, 0, len(resources.Files()))
+func renderCatalog(adapter agent.Adapter, catalog resources.Catalog) ([]renderedFile, []renderedBlock, error) {
+	assets := catalog.Files()
+	files := make([]renderedFile, 0, len(assets))
 	seen := make(map[string]struct{})
-	for _, asset := range resources.Files() {
-		assetPath := adapter.Render(asset.Path, autogoVersion)
+	for _, asset := range assets {
+		assetPath := adapter.Render(asset.Path, catalog.PackVersion)
 		relative := filepath.ToSlash(filepath.Join(adapter.AgentDir, filepath.FromSlash(assetPath)))
-		content := adapter.Render(asset.Content, autogoVersion)
-		if strings.Contains(content, agent.AgentDirToken) || strings.Contains(content, agent.InstructionsToken) || strings.Contains(content, agent.VersionToken) {
+		content := adapter.Render(asset.Content, catalog.PackVersion)
+		if strings.Contains(content, agent.AgentDirToken) || strings.Contains(content, agent.InstructionsToken) || strings.Contains(content, agent.HarnessVersionToken) {
 			return nil, nil, fmt.Errorf("resource %s contains unresolved render token", asset.ID)
 		}
 		if err := safefs.ValidateRelative(relative); err != nil {
@@ -91,10 +96,11 @@ func renderCatalog(adapter agent.Adapter, autogoVersion string) ([]renderedFile,
 		files = append(files, renderedFile{relative: relative, data: []byte(content), mode: asset.Mode})
 	}
 
-	blocks := make([]renderedBlock, 0, len(resources.Blocks()))
-	for _, block := range resources.Blocks() {
-		relative := filepath.ToSlash(filepath.FromSlash(adapter.Render(block.Path, autogoVersion)))
-		body := adapter.Render(block.Content, autogoVersion)
+	resourceBlocks := catalog.Blocks()
+	blocks := make([]renderedBlock, 0, len(resourceBlocks))
+	for _, block := range resourceBlocks {
+		relative := filepath.ToSlash(filepath.FromSlash(adapter.Render(block.Path, catalog.PackVersion)))
+		body := adapter.Render(block.Content, catalog.PackVersion)
 		if err := safefs.ValidateRelative(relative); err != nil {
 			return nil, nil, fmt.Errorf("block %s: %w", block.ID, err)
 		}
@@ -116,10 +122,27 @@ func Install(options Options) (report Report, returnedError error) {
 	if options.AutogoVersion == "" {
 		return report, errors.New("autogo version is required")
 	}
+	resourceRoot, err := resources.ResolveRoot(options.ResourceRoot)
+	if err != nil {
+		return report, err
+	}
+	catalog, err := resources.Load(resourceRoot, options.Locale)
+	if err != nil {
+		return report, err
+	}
+	if err := catalog.SupportsAutogo(options.AutogoVersion); err != nil {
+		return report, err
+	}
+	files, blocks, err := renderCatalog(adapter, catalog)
+	if err != nil {
+		return report, err
+	}
 	if options.Target == "" {
 		options.Target = "."
 	}
 	report.Agent = adapter.Name
+	report.HarnessVersion = catalog.PackVersion
+	report.Locale = catalog.Locale
 	report.DryRun = options.DryRun
 
 	root, err := safefs.CanonicalRoot(options.Target, !options.DryRun)
@@ -135,10 +158,6 @@ func Install(options Options) (report Report, returnedError error) {
 		}
 	}
 
-	files, blocks, err := renderCatalog(adapter, options.AutogoVersion)
-	if err != nil {
-		return report, err
-	}
 	for _, file := range files {
 		if _, err := safefs.Resolve(root, file.relative); err != nil {
 			return report, err
@@ -153,27 +172,30 @@ func Install(options Options) (report Report, returnedError error) {
 		return report, err
 	}
 
-	previous, hasPrevious, err := loadManifest(root, adapter.Name)
+	previous, hasPrevious, err := loadManifest(root, adapter.Name, catalog)
 	if err != nil {
+		return report, err
+	}
+	if err := validateProjectLocale(root, adapter.Name, catalog); err != nil {
 		return report, err
 	}
 	var v011 v011Manifest
 	var v011Previous manifest
 	hasV011 := false
 	if !options.NoMigrateLegacy {
-		v011, hasV011, err = loadV011Manifest(root)
+		v011, hasV011, err = loadV011Manifest(root, catalog)
 		if err != nil {
 			return report, err
 		}
 		if hasV011 {
-			v011Previous = previousFromV011(v011, adapter, options.AutogoVersion)
+			v011Previous = previousFromV011(v011, adapter, options.AutogoVersion, catalog)
 		}
 	}
 	if !hasPrevious {
 		if hasV011 {
 			previous = v011Previous
 		} else {
-			previous = newManifest(adapter.Name, options.AutogoVersion)
+			previous = newManifest(adapter.Name, options.AutogoVersion, catalog)
 		}
 	} else if hasV011 {
 		// A prior --no-migrate-legacy run may already have written the new
@@ -191,7 +213,7 @@ func Install(options Options) (report Report, returnedError error) {
 			}
 		}
 	}
-	next := newManifest(adapter.Name, options.AutogoVersion)
+	next := newManifest(adapter.Name, options.AutogoVersion, catalog)
 	stamp := time.Now().UTC().Format("20060102-150405.000000000")
 	tx := newTransaction(root)
 	defer func() {
@@ -438,7 +460,7 @@ func Install(options Options) (report Report, returnedError error) {
 			report.LocalModified = append(report.LocalModified, relative+"#"+entry.Name)
 			continue
 		}
-		shared, err := blockUsedByAnotherAgent(root, adapter.Name, relative, entry)
+		shared, err := blockUsedByAnotherAgent(root, adapter.Name, relative, entry, catalog)
 		if err != nil {
 			return report, err
 		}
@@ -471,19 +493,35 @@ func Install(options Options) (report Report, returnedError error) {
 		}
 	}
 	if hasV011 && !options.NoMigrateLegacy {
-		if err := removeV011ManifestIfFullyMigrated(root, v011, adapter, options.AutogoVersion, stamp, options.DryRun, tx, &report); err != nil {
+		if err := removeV011ManifestIfFullyMigrated(root, v011, adapter, catalog, stamp, options.DryRun, tx, &report); err != nil {
 			return report, err
 		}
 	}
 	return report, nil
 }
 
-func blockUsedByAnotherAgent(root, currentAgent, relative string, entry blockRecord) (bool, error) {
+func validateProjectLocale(root, currentAgent string, catalog resources.Catalog) error {
 	for _, agentName := range agent.Names() {
 		if agentName == currentAgent {
 			continue
 		}
-		other, found, err := loadManifest(root, agentName)
+		other, found, err := loadManifest(root, agentName, catalog)
+		if err != nil {
+			return err
+		}
+		if found && other.Locale != catalog.Locale {
+			return fmt.Errorf("project Harness language is %s in %s; cannot install %s for %s without a project-wide language switch", other.Locale, manifestRelative(agentName), catalog.Locale, currentAgent)
+		}
+	}
+	return nil
+}
+
+func blockUsedByAnotherAgent(root, currentAgent, relative string, entry blockRecord, catalog resources.Catalog) (bool, error) {
+	for _, agentName := range agent.Names() {
+		if agentName == currentAgent {
+			continue
+		}
+		other, found, err := loadManifest(root, agentName, catalog)
 		if err != nil {
 			return false, err
 		}

@@ -1,0 +1,529 @@
+{
+  "schema_version": 1,
+  "name": "core",
+  "version": "0.3.0",
+  "minimum_autogo_version": "0.3.0",
+  "default_locale": "zh-CN",
+  "supported_locales": [
+    "zh-CN"
+  ],
+  "resources": [
+    {
+      "id": "INDEX.md",
+      "kind": "file",
+      "scope": "locale",
+      "source": "INDEX.md",
+      "target": "INDEX.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "0fe0462b5810b33ff84492120eed11c97b2eac09550e23e2d537af2ad2919c7a"
+      }
+    },
+    {
+      "id": "README.md",
+      "kind": "file",
+      "scope": "locale",
+      "source": "README.md",
+      "target": "README.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "62ce7d71ce334d00531f7a7da0a0ef9553cf8c277313aeb0b476106e42dd9770"
+      }
+    },
+    {
+      "id": "VERSION",
+      "kind": "file",
+      "scope": "locale",
+      "source": "VERSION",
+      "target": "VERSION",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "48cab7a4b4532d580abd9409d26fe8942b41916ad6917b5a27a1bb1da42581c9"
+      }
+    },
+    {
+      "id": "block:docs-contract",
+      "kind": "block",
+      "scope": "locale",
+      "source": "blocks/docs-contract.md",
+      "target": "docs/{{INSTRUCTIONS_FILE}}",
+      "name": "DOCS-CONTRACT",
+      "digests": {
+        "zh-CN": "6a960b699b43aca3d70a69da32faddd74154fd6bf393b8b60b20039521cc9545"
+      }
+    },
+    {
+      "id": "block:docs-readme",
+      "kind": "block",
+      "scope": "locale",
+      "source": "blocks/docs-readme.md",
+      "target": "docs/README.md",
+      "name": "DOCS-README",
+      "digests": {
+        "zh-CN": "1a2aec5ad2fb0804be38d273d9b2bc20abef92bed924adbf3fdf77a3ed643c14"
+      }
+    },
+    {
+      "id": "block:root-contract",
+      "kind": "block",
+      "scope": "locale",
+      "source": "blocks/root-contract.md",
+      "target": "{{INSTRUCTIONS_FILE}}",
+      "name": "ROOT-CONTRACT",
+      "digests": {
+        "zh-CN": "a2ec6ba5f1615998a5a6a6548f468df7c1e6e0303e798a2ff85523bb7377034d"
+      }
+    },
+    {
+      "id": "internal/README.md",
+      "kind": "file",
+      "scope": "locale",
+      "source": "internal/README.md",
+      "target": "internal/README.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "96a5df3d7e6dc1386b80461e92ca57b582d3a3357f861f96f8ea92fd72ccd6ec"
+      }
+    },
+    {
+      "id": "internal/build_index.py",
+      "kind": "file",
+      "scope": "common",
+      "source": "internal/build_index.py",
+      "target": "internal/build_index.py",
+      "mode": "0755",
+      "digests": {
+        "common": "e5d0a139fe772181877aabf697b9d04fb9f1bf795cd4abdb5299e751426b96ba"
+      }
+    },
+    {
+      "id": "internal/resolve_agents.py",
+      "kind": "file",
+      "scope": "common",
+      "source": "internal/resolve_agents.py",
+      "target": "internal/resolve_agents.py",
+      "mode": "0755",
+      "digests": {
+        "common": "8bb84dd9bb431acf8b4fe3c30b8e4dc4308a24b560e854e1252bf876ca15090d"
+      }
+    },
+    {
+      "id": "internal/validate_harness.py",
+      "kind": "file",
+      "scope": "common",
+      "source": "internal/validate_harness.py",
+      "target": "internal/validate_harness.py",
+      "mode": "0755",
+      "digests": {
+        "common": "ae7c1d170e6110e0fc2478bf2ce90cb3912a46bb5834eb370e141bcee86d0b55"
+      }
+    },
+    {
+      "id": "skills/autogo-bug-report/SKILL.md",
+      "kind": "file",
+      "scope": "locale",
+      "source": "skills/autogo-bug-report/SKILL.md",
+      "target": "skills/autogo-bug-report/SKILL.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "3603b6f75c3f31c7340558f35fe0417dd45ba0c5e970b0c5b97fda93271a4fca"
+      }
+    },
+    {
+      "id": "skills/autogo-change-close/SKILL.md",
+      "kind": "file",
+      "scope": "locale",
+      "source": "skills/autogo-change-close/SKILL.md",
+      "target": "skills/autogo-change-close/SKILL.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "0b2f7d9455ade89359eabdac54a5d9d3da77de838a5e3c409be90843e2b56047"
+      }
+    },
+    {
+      "id": "skills/autogo-change-implement/SKILL.md",
+      "kind": "file",
+      "scope": "locale",
+      "source": "skills/autogo-change-implement/SKILL.md",
+      "target": "skills/autogo-change-implement/SKILL.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "e87704d4315120cf9bd0937fc5c1458eb39a507456fe33272355b1f6139d05f0"
+      }
+    },
+    {
+      "id": "skills/autogo-change-intake/SKILL.md",
+      "kind": "file",
+      "scope": "locale",
+      "source": "skills/autogo-change-intake/SKILL.md",
+      "target": "skills/autogo-change-intake/SKILL.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "46f718f00a4149eff3156803cc67ac9e1cf582c639ea31147909f85498eaa783"
+      }
+    },
+    {
+      "id": "skills/autogo-change-review/SKILL.md",
+      "kind": "file",
+      "scope": "locale",
+      "source": "skills/autogo-change-review/SKILL.md",
+      "target": "skills/autogo-change-review/SKILL.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "0a00114db5f46c0d5c951c5932ce94c5a3009125ff5d0d05df44a80cbc996e1b"
+      }
+    },
+    {
+      "id": "skills/autogo-deploy/SKILL.md",
+      "kind": "file",
+      "scope": "locale",
+      "source": "skills/autogo-deploy/SKILL.md",
+      "target": "skills/autogo-deploy/SKILL.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "0e94b5dcd8cc5d13452dd18cc6698358535adfb2978ee6217347f76e25654511"
+      }
+    },
+    {
+      "id": "skills/autogo-design-review/SKILL.md",
+      "kind": "file",
+      "scope": "locale",
+      "source": "skills/autogo-design-review/SKILL.md",
+      "target": "skills/autogo-design-review/SKILL.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "b9a62ea9ea2f81b4638ceb8c8ae8cb1a37bd96a4fcb3460a845a7febef927771"
+      }
+    },
+    {
+      "id": "skills/autogo-e2e-run/SKILL.md",
+      "kind": "file",
+      "scope": "locale",
+      "source": "skills/autogo-e2e-run/SKILL.md",
+      "target": "skills/autogo-e2e-run/SKILL.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "5dda3395acb423826cef6c2b3bf508d043dfc61b037350832853f7f102d1173b"
+      }
+    },
+    {
+      "id": "skills/autogo-env-manage/SKILL.md",
+      "kind": "file",
+      "scope": "locale",
+      "source": "skills/autogo-env-manage/SKILL.md",
+      "target": "skills/autogo-env-manage/SKILL.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "119aaf16062273480aa172e82a6c09b5dd41e80e7fff9f98f3a4768fc176836a"
+      }
+    },
+    {
+      "id": "skills/autogo-harness-evolve/SKILL.md",
+      "kind": "file",
+      "scope": "locale",
+      "source": "skills/autogo-harness-evolve/SKILL.md",
+      "target": "skills/autogo-harness-evolve/SKILL.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "1899206bdde52087304d7ee2d8128431f9130e7936ed76712f4c8ea857fd19c1"
+      }
+    },
+    {
+      "id": "skills/autogo-harness-init/SKILL.md",
+      "kind": "file",
+      "scope": "locale",
+      "source": "skills/autogo-harness-init/SKILL.md",
+      "target": "skills/autogo-harness-init/SKILL.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "64b9ffc23e6a8efc8f88b9a2bd4fd78bfe1399cb9e20d430892c10592e4fa98d"
+      }
+    },
+    {
+      "id": "skills/autogo-investigate/SKILL.md",
+      "kind": "file",
+      "scope": "locale",
+      "source": "skills/autogo-investigate/SKILL.md",
+      "target": "skills/autogo-investigate/SKILL.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "73d0c53deadde3a1c88d6b709f351de38d158c3e9d8e196b0f34fef72ba6f29a"
+      }
+    },
+    {
+      "id": "skills/autogo-plan-review/SKILL.md",
+      "kind": "file",
+      "scope": "locale",
+      "source": "skills/autogo-plan-review/SKILL.md",
+      "target": "skills/autogo-plan-review/SKILL.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "81988c9046c2e0e19037df901c8a005e8052f80fee453178d17fb181e36663b9"
+      }
+    },
+    {
+      "id": "skills/autogo-plan-write/SKILL.md",
+      "kind": "file",
+      "scope": "locale",
+      "source": "skills/autogo-plan-write/SKILL.md",
+      "target": "skills/autogo-plan-write/SKILL.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "3feacd9b2b65361741c90aa9d338d23c2736e52ad5d667a90541a1007f7bf1f3"
+      }
+    },
+    {
+      "id": "skills/autogo-session-review/SKILL.md",
+      "kind": "file",
+      "scope": "locale",
+      "source": "skills/autogo-session-review/SKILL.md",
+      "target": "skills/autogo-session-review/SKILL.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "7961c8186ade1f21da1f9bc5016dccd45fe78cc5b418c41dcba60b7154048965"
+      }
+    },
+    {
+      "id": "skills/autogo-solution-design/SKILL.md",
+      "kind": "file",
+      "scope": "locale",
+      "source": "skills/autogo-solution-design/SKILL.md",
+      "target": "skills/autogo-solution-design/SKILL.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "5742e39b079d84e17c751c6f49736c019d66724733a9a2fb3350aa9c2c90eda7"
+      }
+    },
+    {
+      "id": "skills/autogo-spec-review/SKILL.md",
+      "kind": "file",
+      "scope": "locale",
+      "source": "skills/autogo-spec-review/SKILL.md",
+      "target": "skills/autogo-spec-review/SKILL.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "721e9784059289d048939c387f5519c3d6b533abf61a96c21ccb6c3f4ee7bb1f"
+      }
+    },
+    {
+      "id": "skills/autogo-spec-write/SKILL.md",
+      "kind": "file",
+      "scope": "locale",
+      "source": "skills/autogo-spec-write/SKILL.md",
+      "target": "skills/autogo-spec-write/SKILL.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "c113ba43b2401f66a77da51fcb9b8b169bbc865abf544f7bc77258401bbdf363"
+      }
+    },
+    {
+      "id": "skills/autogo-tdd/SKILL.md",
+      "kind": "file",
+      "scope": "locale",
+      "source": "skills/autogo-tdd/SKILL.md",
+      "target": "skills/autogo-tdd/SKILL.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "aa454c7ce1df9126843aaae81f4cc771ecc9dbbb05762f6cd98101f677db11fc"
+      }
+    },
+    {
+      "id": "skills/autogo-work-continue/SKILL.md",
+      "kind": "file",
+      "scope": "locale",
+      "source": "skills/autogo-work-continue/SKILL.md",
+      "target": "skills/autogo-work-continue/SKILL.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "3e528b0845573b5f7c52deec178ef13e020f9e562ec8e2bb01b85c0baac9a568"
+      }
+    },
+    {
+      "id": "templates/component/{{INSTRUCTIONS_FILE}}.tmpl",
+      "kind": "file",
+      "scope": "locale",
+      "source": "templates/component/INSTRUCTIONS.tmpl",
+      "target": "templates/component/{{INSTRUCTIONS_FILE}}.tmpl",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "ed5c4294d9fd69c8d1afe6ca7c05681d3f6a0da38ca26ed0d37f914219b709c6"
+      }
+    },
+    {
+      "id": "templates/documents/adr.md.tmpl",
+      "kind": "file",
+      "scope": "locale",
+      "source": "templates/documents/adr.md.tmpl",
+      "target": "templates/documents/adr.md.tmpl",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "e490a197f8d1ad227298683b2bb6ee7e63001476d92a877e5db56da5eb86100b"
+      }
+    },
+    {
+      "id": "templates/documents/bug.md.tmpl",
+      "kind": "file",
+      "scope": "locale",
+      "source": "templates/documents/bug.md.tmpl",
+      "target": "templates/documents/bug.md.tmpl",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "080526dd0eacfc4d033130987bc704238c67ee8a1da0d353471b2e95c9ed70c7"
+      }
+    },
+    {
+      "id": "templates/documents/design.md.tmpl",
+      "kind": "file",
+      "scope": "locale",
+      "source": "templates/documents/design.md.tmpl",
+      "target": "templates/documents/design.md.tmpl",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "311ce53ade57f667fe62243a10e9b3651ef2bcfc67c8dc37876747b542fb97ca"
+      }
+    },
+    {
+      "id": "templates/documents/evolution.md.tmpl",
+      "kind": "file",
+      "scope": "locale",
+      "source": "templates/documents/evolution.md.tmpl",
+      "target": "templates/documents/evolution.md.tmpl",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "2aeb19fa33c854dce241e3bde457e73af1db9b5c08cf0cac306f3c2bdadb39f2"
+      }
+    },
+    {
+      "id": "templates/documents/journal.md.tmpl",
+      "kind": "file",
+      "scope": "locale",
+      "source": "templates/documents/journal.md.tmpl",
+      "target": "templates/documents/journal.md.tmpl",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "bab0816a2930d9da4af3441af5fa406c15e9289e61710bf19620f748eca73de0"
+      }
+    },
+    {
+      "id": "templates/documents/operation.md.tmpl",
+      "kind": "file",
+      "scope": "locale",
+      "source": "templates/documents/operation.md.tmpl",
+      "target": "templates/documents/operation.md.tmpl",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "2218d8ee2acffff928c28366717f65afcf304a61fc7352e5f55758079e791124"
+      }
+    },
+    {
+      "id": "templates/documents/plan.md.tmpl",
+      "kind": "file",
+      "scope": "locale",
+      "source": "templates/documents/plan.md.tmpl",
+      "target": "templates/documents/plan.md.tmpl",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "3c385881d421d58595635a727e459992142ad333c5ef498c6712635d4a90a286"
+      }
+    },
+    {
+      "id": "templates/documents/review.md.tmpl",
+      "kind": "file",
+      "scope": "locale",
+      "source": "templates/documents/review.md.tmpl",
+      "target": "templates/documents/review.md.tmpl",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "55c5ba83c3a10b001107ab584e8931032b8fa0fa3b4823921f7758b5b82f361c"
+      }
+    },
+    {
+      "id": "templates/documents/scenario.md.tmpl",
+      "kind": "file",
+      "scope": "locale",
+      "source": "templates/documents/scenario.md.tmpl",
+      "target": "templates/documents/scenario.md.tmpl",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "bceb28fe22a4fde9aca43145da661210aede7c22f8ebe304ab6e0ed7f82f288c"
+      }
+    },
+    {
+      "id": "templates/documents/spec.md.tmpl",
+      "kind": "file",
+      "scope": "locale",
+      "source": "templates/documents/spec.md.tmpl",
+      "target": "templates/documents/spec.md.tmpl",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "b001b6aae902c27ffed1f87a9290435d4ab666aff19df5475c02a7345a10e76e"
+      }
+    },
+    {
+      "id": "templates/project/PROGRESS.md.tmpl",
+      "kind": "file",
+      "scope": "locale",
+      "source": "templates/project/PROGRESS.md.tmpl",
+      "target": "templates/project/PROGRESS.md.tmpl",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "2b826638a0761dd0784274a200b6d9e73f19ab3f627d2004e3e68cca1c0b7da6"
+      }
+    },
+    {
+      "id": "templates/project/WORKGRAPH.yaml.tmpl",
+      "kind": "file",
+      "scope": "locale",
+      "source": "templates/project/WORKGRAPH.yaml.tmpl",
+      "target": "templates/project/WORKGRAPH.yaml.tmpl",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "884e8f1528eacf8cef0410471e0b310c506e513c1d8ee954cba62fbbff0e8387"
+      }
+    },
+    {
+      "id": "templates/project/{{INSTRUCTIONS_FILE}}.project-context.md.tmpl",
+      "kind": "file",
+      "scope": "locale",
+      "source": "templates/project/INSTRUCTIONS.project-context.md.tmpl",
+      "target": "templates/project/{{INSTRUCTIONS_FILE}}.project-context.md.tmpl",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "41558cd65d125b8f1a63f5dbf0ee197bc3bd646a7f885e0525f13c5dd3e71734"
+      }
+    },
+    {
+      "id": "templates/workspace/INDEX.md.tmpl",
+      "kind": "file",
+      "scope": "locale",
+      "source": "templates/workspace/INDEX.md.tmpl",
+      "target": "templates/workspace/INDEX.md.tmpl",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "2c67fcf3c6218b363c73ca5383754d9f6f75df66e7aad1e94bf2e5b9ed5f9ce0"
+      }
+    },
+    {
+      "id": "templates/workspace/README.md.tmpl",
+      "kind": "file",
+      "scope": "locale",
+      "source": "templates/workspace/README.md.tmpl",
+      "target": "templates/workspace/README.md.tmpl",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "1e689eeeeb57b4dbaf3e0a374f131ea84e5d116a08973f67c2cbd8657668f001"
+      }
+    },
+    {
+      "id": "workflows/RISK-WORKFLOWS.md",
+      "kind": "file",
+      "scope": "locale",
+      "source": "workflows/RISK-WORKFLOWS.md",
+      "target": "workflows/RISK-WORKFLOWS.md",
+      "mode": "0644",
+      "digests": {
+        "zh-CN": "63c860d163e29c1086c63c9575bb47c3ed95809aec740feb98d4290a46202d7a"
+      }
+    }
+  ]
+}

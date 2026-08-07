@@ -18,6 +18,8 @@ Action:
 
 Options:
   -a, --agent NAME           Agent host: codex or claude-code (default: codex)
+      --lang LANG            Harness language: zh-CN (default: zh-CN)
+      --resource-root DIR    Load a Harness pack from DIR (for development/debugging)
   -t, --target DIR           Target project (default: current directory)
       --dry-run              Preview without writing
       --force                Back up and replace local changes
@@ -29,6 +31,8 @@ Options:
 type options struct {
 	install         bool
 	agent           string
+	lang            string
+	resourceRoot    string
 	target          string
 	targetSet       bool
 	dryRun          bool
@@ -57,6 +61,8 @@ func Run(arguments []string, stdout, stderr io.Writer) int {
 		Target:          parsed.target,
 		Agent:           parsed.agent,
 		AutogoVersion:   version.Current,
+		ResourceRoot:    parsed.resourceRoot,
+		Locale:          parsed.lang,
 		DryRun:          parsed.dryRun,
 		Force:           parsed.force,
 		NoMigrateLegacy: parsed.noMigrateLegacy,
@@ -71,7 +77,7 @@ func Run(arguments []string, stdout, stderr io.Writer) int {
 }
 
 func parse(arguments []string) (options, error) {
-	result := options{agent: agent.Default, target: "."}
+	result := options{agent: agent.Default, lang: "zh-CN", target: "."}
 	positionals := make([]string, 0, 1)
 	for index := 0; index < len(arguments); index++ {
 		argument := arguments[index]
@@ -92,6 +98,22 @@ func parse(arguments []string) (options, error) {
 			result.agent = arguments[index]
 		case strings.HasPrefix(argument, "--agent="):
 			result.agent = strings.TrimPrefix(argument, "--agent=")
+		case argument == "--lang":
+			index++
+			if index >= len(arguments) {
+				return options{}, fmt.Errorf("%s requires a value", argument)
+			}
+			result.lang = arguments[index]
+		case strings.HasPrefix(argument, "--lang="):
+			result.lang = strings.TrimPrefix(argument, "--lang=")
+		case argument == "--resource-root":
+			index++
+			if index >= len(arguments) {
+				return options{}, fmt.Errorf("%s requires a value", argument)
+			}
+			result.resourceRoot = arguments[index]
+		case strings.HasPrefix(argument, "--resource-root="):
+			result.resourceRoot = strings.TrimPrefix(argument, "--resource-root=")
 		case argument == "-t" || argument == "--target":
 			index++
 			if index >= len(arguments) {
@@ -122,7 +144,7 @@ func parse(arguments []string) (options, error) {
 		if result.help && result.version {
 			return options{}, fmt.Errorf("--help and --version cannot be combined")
 		}
-		if result.install || len(positionals) > 0 || result.targetSet || result.dryRun || result.force || result.noMigrateLegacy || result.agent != agent.Default {
+		if result.install || len(positionals) > 0 || result.targetSet || result.dryRun || result.force || result.noMigrateLegacy || result.agent != agent.Default || result.lang != "zh-CN" || result.resourceRoot != "" {
 			return options{}, fmt.Errorf("--help and --version must be used alone")
 		}
 		return result, nil
@@ -145,6 +167,12 @@ func parse(arguments []string) (options, error) {
 	if _, err := agent.Resolve(result.agent); err != nil {
 		return options{}, err
 	}
+	if strings.TrimSpace(result.lang) == "" {
+		return options{}, fmt.Errorf("--lang must not be empty")
+	}
+	if strings.TrimSpace(result.resourceRoot) == "" && result.resourceRoot != "" {
+		return options{}, fmt.Errorf("--resource-root must not be empty")
+	}
 	return result, nil
 }
 
@@ -160,7 +188,7 @@ func printReport(output io.Writer, report install.Report) {
 	if report.Partial() {
 		status = "partial"
 	}
-	fmt.Fprintf(output, "Personal Agent Harness %s for %s: %s\n", verb, report.Agent, report.Target)
+	fmt.Fprintf(output, "Personal Agent Harness %s for %s: %s (harness=%s lang=%s)\n", verb, report.Agent, report.Target, report.HarnessVersion, report.Locale)
 	fmt.Fprintf(output, "status=%s created=%d updated=%d unchanged=%d removed=%d local_modified=%d conflicts=%d\n",
 		status, len(report.Created), len(report.Updated), len(report.Unchanged), len(report.RemovedLegacy)+len(report.RemovedObsolete), len(report.LocalModified), len(report.Conflicts))
 	printItems(output, "preserved local modifications:", report.LocalModified)

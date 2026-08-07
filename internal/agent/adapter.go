@@ -7,10 +7,10 @@ import (
 )
 
 const (
-	Default           = "codex"
-	AgentDirToken     = "{{AGENT_DIR}}"
-	InstructionsToken = "{{INSTRUCTIONS_FILE}}"
-	VersionToken      = "{{AUTOGO_VERSION}}"
+	Default             = "codex"
+	AgentDirToken       = "{{AGENT_DIR}}"
+	InstructionsToken   = "{{INSTRUCTIONS_FILE}}"
+	HarnessVersionToken = "{{HARNESS_VERSION}}"
 )
 
 // Adapter contains only filesystem conventions owned by an Agent host.
@@ -51,11 +51,11 @@ func Names() []string {
 	return names
 }
 
-func (a Adapter) Render(value, autogoVersion string) string {
+func (a Adapter) Render(value, harnessVersion string) string {
 	replacer := strings.NewReplacer(
 		AgentDirToken, a.AgentDir,
 		InstructionsToken, a.InstructionsFile,
-		VersionToken, autogoVersion,
+		HarnessVersionToken, harnessVersion,
 	)
 	return replacer.Replace(value)
 }

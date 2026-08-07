@@ -11,12 +11,14 @@ import (
 	"time"
 
 	"autogo/internal/agent"
+	"autogo/internal/resources"
 	"autogo/internal/safefs"
 )
 
 const (
-	manifestOwner  = "autogo"
-	manifestSchema = 1
+	manifestOwner        = "autogo"
+	manifestSchema       = 2
+	legacyManifestSchema = 1
 )
 
 // Retired paths are explicit tombstones. Keep an entry here for at least one
@@ -79,29 +81,37 @@ type blockRecord struct {
 }
 
 type manifest struct {
-	Owner         string                 `json:"owner"`
-	SchemaVersion int                    `json:"schema_version"`
-	AutogoVersion string                 `json:"autogo_version"`
-	Agent         string                 `json:"agent"`
-	InstalledAt   string                 `json:"installed_at"`
-	ManagedFiles  map[string]string      `json:"managed_files"`
-	ManagedBlocks map[string]blockRecord `json:"managed_blocks"`
-	Notes         []string               `json:"notes"`
+	Owner          string                 `json:"owner"`
+	SchemaVersion  int                    `json:"schema_version"`
+	AutogoVersion  string                 `json:"autogo_version"`
+	HarnessPack    string                 `json:"harness_pack"`
+	HarnessVersion string                 `json:"harness_version"`
+	Locale         string                 `json:"locale"`
+	CatalogDigest  string                 `json:"catalog_digest"`
+	Agent          string                 `json:"agent"`
+	InstalledAt    string                 `json:"installed_at"`
+	ManagedFiles   map[string]string      `json:"managed_files"`
+	ManagedBlocks  map[string]blockRecord `json:"managed_blocks"`
+	Notes          []string               `json:"notes"`
 }
 
 func manifestRelative(agentName string) string {
 	return filepath.ToSlash(filepath.Join(".autogo", "manifests", agentName+".json"))
 }
 
-func newManifest(agentName, autogoVersion string) manifest {
+func newManifest(agentName, autogoVersion string, catalog resources.Catalog) manifest {
 	return manifest{
-		Owner:         manifestOwner,
-		SchemaVersion: manifestSchema,
-		AutogoVersion: autogoVersion,
-		Agent:         agentName,
-		InstalledAt:   time.Now().UTC().Format(time.RFC3339),
-		ManagedFiles:  make(map[string]string),
-		ManagedBlocks: make(map[string]blockRecord),
+		Owner:          manifestOwner,
+		SchemaVersion:  manifestSchema,
+		AutogoVersion:  autogoVersion,
+		HarnessPack:    catalog.PackName,
+		HarnessVersion: catalog.PackVersion,
+		Locale:         catalog.Locale,
+		CatalogDigest:  catalog.Digest,
+		Agent:          agentName,
+		InstalledAt:    time.Now().UTC().Format(time.RFC3339),
+		ManagedFiles:   make(map[string]string),
+		ManagedBlocks:  make(map[string]blockRecord),
 		Notes: []string{
 			"autogo is an installation lifecycle tool, not a project task runtime.",
 			"Project artifacts and lazily created Harness state remain project-owned.",
@@ -109,7 +119,7 @@ func newManifest(agentName, autogoVersion string) manifest {
 	}
 }
 
-func loadManifest(root, agentName string) (manifest, bool, error) {
+func loadManifest(root, agentName string, catalog resources.Catalog) (manifest, bool, error) {
 	relative := manifestRelative(agentName)
 	path, err := safefs.Resolve(root, relative)
 	if err != nil {
@@ -129,7 +139,7 @@ func loadManifest(root, agentName string) (manifest, bool, error) {
 	if value.Owner != manifestOwner {
 		return manifest{}, false, fmt.Errorf("manifest %s is owned by %q, not autogo", relative, value.Owner)
 	}
-	if value.SchemaVersion != manifestSchema {
+	if value.SchemaVersion != legacyManifestSchema && value.SchemaVersion != manifestSchema {
 		return manifest{}, false, fmt.Errorf("unsupported manifest schema %d in %s", value.SchemaVersion, relative)
 	}
 	if value.Agent != agentName {
@@ -137,6 +147,22 @@ func loadManifest(root, agentName string) (manifest, bool, error) {
 	}
 	if value.AutogoVersion == "" {
 		return manifest{}, false, fmt.Errorf("manifest %s has no autogo version", relative)
+	}
+	if value.SchemaVersion == legacyManifestSchema {
+		value.HarnessPack = resources.PackName
+		value.HarnessVersion = value.AutogoVersion
+		value.Locale = resources.DefaultLocale
+	} else {
+		if value.HarnessPack == "" || value.HarnessVersion == "" || value.Locale == "" || !validSHA256(value.CatalogDigest) {
+			return manifest{}, false, fmt.Errorf("manifest %s has incomplete Harness pack provenance", relative)
+		}
+		if value.HarnessPack != resources.PackName {
+			return manifest{}, false, fmt.Errorf("manifest %s references unsupported Harness pack %q", relative, value.HarnessPack)
+		}
+		canonicalLocale, err := resources.CanonicalLocale(value.Locale)
+		if err != nil || canonicalLocale != value.Locale {
+			return manifest{}, false, fmt.Errorf("manifest %s has invalid locale %q", relative, value.Locale)
+		}
 	}
 	if value.ManagedFiles == nil {
 		value.ManagedFiles = make(map[string]string)
@@ -148,7 +174,7 @@ func loadManifest(root, agentName string) (manifest, bool, error) {
 	if err != nil {
 		return manifest{}, false, err
 	}
-	catalogFiles, catalogBlocks, err := renderCatalog(adapter, value.AutogoVersion)
+	catalogFiles, catalogBlocks, err := renderCatalog(adapter, catalog)
 	if err != nil {
 		return manifest{}, false, fmt.Errorf("validate manifest catalog: %w", err)
 	}

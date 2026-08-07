@@ -2,15 +2,11 @@ package model
 
 import (
 	"io/fs"
-	"strings"
 )
 
 const (
 	ModeFile       fs.FileMode = 0o644
 	ModeExecutable fs.FileMode = 0o755
-
-	// rawBacktickEscape represents a backtick inside Go raw string literals.
-	rawBacktickEscape = `\u0060`
 )
 
 // Asset is a complete file installed below the selected agent directory.
@@ -29,9 +25,4 @@ type Block struct {
 	Path    string
 	Name    string
 	Content string
-}
-
-// DecodeRawContent decodes source-only escapes into exact embedded resource text.
-func DecodeRawContent(raw string) string {
-	return strings.ReplaceAll(raw, rawBacktickEscape, "`")
 }

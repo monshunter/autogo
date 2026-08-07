@@ -24,7 +24,7 @@ func TestResolveAdapters(t *testing.T) {
 			if adapter.AgentDir != test.dir || adapter.InstructionsFile != test.instructions {
 				t.Fatalf("unexpected adapter: %#v", adapter)
 			}
-			got := adapter.Render("{{AGENT_DIR}}/skills {{INSTRUCTIONS_FILE}} {{AUTOGO_VERSION}}", "1.2.3")
+			got := adapter.Render("{{AGENT_DIR}}/skills {{INSTRUCTIONS_FILE}} {{HARNESS_VERSION}}", "1.2.3")
 			want := test.dir + "/skills " + test.instructions + " 1.2.3"
 			if got != want {
 				t.Fatalf("rendered %q, want %q", got, want)

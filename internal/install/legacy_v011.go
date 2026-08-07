@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"autogo/internal/agent"
+	"autogo/internal/resources"
 	"autogo/internal/safefs"
 )
 
@@ -23,7 +24,7 @@ type v011Manifest struct {
 	ManagedBlocks     map[string]blockRecord `json:"managed_blocks"`
 }
 
-func loadV011Manifest(root string) (v011Manifest, bool, error) {
+func loadV011Manifest(root string, catalog resources.Catalog) (v011Manifest, bool, error) {
 	path, err := safefs.Resolve(root, v011ManifestRelative)
 	if err != nil {
 		return v011Manifest{}, false, err
@@ -43,7 +44,7 @@ func loadV011Manifest(root string) (v011Manifest, bool, error) {
 	if value.SchemaVersion != 2 || value.HarnessVersion != "0.1.1" || value.DistributionModel != "installer-only-native-agent-first" {
 		return v011Manifest{}, false, nil
 	}
-	allowedFiles, allowedBlocks, err := v011Allowlist()
+	allowedFiles, allowedBlocks, err := v011Allowlist(catalog)
 	if err != nil {
 		return v011Manifest{}, false, err
 	}
@@ -72,13 +73,13 @@ func loadV011Manifest(root string) (v011Manifest, bool, error) {
 	return value, true, nil
 }
 
-func v011Allowlist() (map[string]struct{}, map[string]string, error) {
+func v011Allowlist(catalog resources.Catalog) (map[string]struct{}, map[string]string, error) {
 	allowedFiles := make(map[string]struct{})
 	codex, err := agent.Resolve("codex")
 	if err != nil {
 		return nil, nil, err
 	}
-	codexFiles, _, err := renderCatalog(codex, "0.1.1")
+	codexFiles, _, err := renderCatalog(codex, catalog)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -92,7 +93,7 @@ func v011Allowlist() (map[string]struct{}, map[string]string, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	if _, _, err := renderCatalog(claude, "0.1.1"); err != nil {
+	if _, _, err := renderCatalog(claude, catalog); err != nil {
 		return nil, nil, err
 	}
 	for _, relative := range legacyUnprefixedSkillPaths(".agents") {
@@ -112,8 +113,8 @@ func v011Allowlist() (map[string]struct{}, map[string]string, error) {
 	}, nil
 }
 
-func previousFromV011(value v011Manifest, adapter agent.Adapter, autogoVersion string) manifest {
-	previous := newManifest(adapter.Name, autogoVersion)
+func previousFromV011(value v011Manifest, adapter agent.Adapter, autogoVersion string, catalog resources.Catalog) manifest {
+	previous := newManifest(adapter.Name, autogoVersion, catalog)
 	prefix := adapter.AgentDir + "/"
 	for relative, hash := range value.ManagedFiles {
 		if strings.HasPrefix(relative, prefix) {
@@ -174,8 +175,8 @@ func migrateV011ClaudeBridge(root string, value v011Manifest, adapter agent.Adap
 	return nil
 }
 
-func removeV011ManifestIfFullyMigrated(root string, value v011Manifest, adapter agent.Adapter, autogoVersion, stamp string, dryRun bool, tx *transaction, report *Report) error {
-	pending, err := v011MigrationPending(root, value, autogoVersion)
+func removeV011ManifestIfFullyMigrated(root string, value v011Manifest, adapter agent.Adapter, catalog resources.Catalog, stamp string, dryRun bool, tx *transaction, report *Report) error {
+	pending, err := v011MigrationPending(root, value, catalog)
 	if err != nil {
 		return err
 	}
@@ -203,7 +204,7 @@ func removeV011ManifestIfFullyMigrated(root string, value v011Manifest, adapter 
 	return nil
 }
 
-func v011MigrationPending(root string, value v011Manifest, autogoVersion string) (bool, error) {
+func v011MigrationPending(root string, value v011Manifest, catalog resources.Catalog) (bool, error) {
 	currentFiles := make(map[string]string)
 	currentBlocks := make(map[string]string)
 	for _, agentName := range agent.Names() {
@@ -211,7 +212,7 @@ func v011MigrationPending(root string, value v011Manifest, autogoVersion string)
 		if err != nil {
 			return false, err
 		}
-		files, blocks, err := renderCatalog(adapter, autogoVersion)
+		files, blocks, err := renderCatalog(adapter, catalog)
 		if err != nil {
 			return false, err
 		}

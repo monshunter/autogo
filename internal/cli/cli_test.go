@@ -2,6 +2,8 @@ package cli
 
 import (
 	"bytes"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -12,7 +14,18 @@ func TestParseDefaultsAndFlexibleTargetPosition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !parsed.install || parsed.agent != "codex" || parsed.target != "project" || !parsed.dryRun {
+	if !parsed.install || parsed.agent != "codex" || parsed.lang != "zh-CN" || parsed.target != "project" || !parsed.dryRun {
+		t.Fatalf("unexpected options: %#v", parsed)
+	}
+}
+
+func TestParseLanguageAndResourceRoot(t *testing.T) {
+	t.Parallel()
+	parsed, err := parse([]string{"--lang=zh", "--resource-root", "./harness", "-i"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parsed.lang != "zh" || parsed.resourceRoot != "./harness" {
 		t.Fatalf("unexpected options: %#v", parsed)
 	}
 }
@@ -66,10 +79,38 @@ func TestRunHelpShowsSingleInstallAction(t *testing.T) {
 	for _, want := range []string{
 		"Usage:\n  autogo -i|--install [options] [target]",
 		"-a, --agent NAME",
+		"--lang LANG",
+		"--resource-root DIR",
 		"--no-migrate-legacy",
 	} {
 		if !strings.Contains(stdout.String(), want) {
 			t.Fatalf("help is missing %q:\n%s", want, stdout.String())
 		}
+	}
+}
+
+func TestRunLoadsExternalChinesePackAndRejectsUnavailableEnglish(t *testing.T) {
+	_, filename, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("resolve CLI test source path")
+	}
+	resourceRoot := filepath.Clean(filepath.Join(filepath.Dir(filename), "..", "..", "harness"))
+	target := filepath.Join(t.TempDir(), "project")
+
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	arguments := []string{"-i", "--dry-run", "--lang", "zh", "--resource-root", resourceRoot, target}
+	if code := Run(arguments, &stdout, &stderr); code != 0 {
+		t.Fatalf("exit=%d stderr=%s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "harness=0.3.0 lang=zh-CN") {
+		t.Fatalf("external pack provenance missing from output: %q", stdout.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	arguments = []string{"-i", "--dry-run", "--lang", "en-US", "--resource-root", resourceRoot, target}
+	if code := Run(arguments, &stdout, &stderr); code != 1 || !strings.Contains(stderr.String(), "supported: zh-CN") {
+		t.Fatalf("English MVP rejection: exit=%d stderr=%q", code, stderr.String())
 	}
 }

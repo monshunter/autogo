@@ -55,7 +55,7 @@ func TestV011DualProjectionMigratesOneSelectedAgentAtATime(t *testing.T) {
 	}
 	assertRegularFile(t, filepath.Join(root, filepath.FromSlash(manifestRelative("codex"))))
 	assertNotExists(t, filepath.Join(root, ".agents", "skills", "spec-write", "SKILL.md"))
-	if got := string(readTestFile(t, filepath.Join(root, ".agents/skills/autogo-spec-write/SKILL.md"))); !strings.Contains(got, integrationVersion) {
+	if got := string(readTestFile(t, filepath.Join(root, ".agents/skills/autogo-spec-write/SKILL.md"))); !strings.Contains(got, integrationCatalog.PackVersion) {
 		t.Fatalf("prefixed Codex skill was not installed: %q", got)
 	}
 	if got := string(readTestFile(t, filepath.Join(root, ".claude/skills/spec-write/SKILL.md"))); got != oldFiles[".claude/skills/spec-write/SKILL.md"] {
@@ -69,7 +69,7 @@ func TestV011DualProjectionMigratesOneSelectedAgentAtATime(t *testing.T) {
 	}
 	assertRegularFile(t, filepath.Join(root, filepath.FromSlash(manifestRelative("claude-code"))))
 	assertNotExists(t, filepath.Join(root, ".claude", "skills", "spec-write", "SKILL.md"))
-	if got := string(readTestFile(t, filepath.Join(root, ".claude/skills/autogo-spec-write/SKILL.md"))); !strings.Contains(got, integrationVersion) {
+	if got := string(readTestFile(t, filepath.Join(root, ".claude/skills/autogo-spec-write/SKILL.md"))); !strings.Contains(got, integrationCatalog.PackVersion) {
 		t.Fatalf("prefixed Claude skill was not installed: %q", got)
 	}
 	assertNotExists(t, filepath.Join(root, ".claude/skills/continue/SKILL.md"))
@@ -187,7 +187,7 @@ func TestV011MigrationResumesAfterNoMigrateRun(t *testing.T) {
 	}
 	assertNotExists(t, filepath.Join(root, ".agents", "skills", "spec-write", "SKILL.md"))
 	codexSkill := string(readTestFile(t, filepath.Join(root, ".agents", "skills", "autogo-spec-write", "SKILL.md")))
-	if !strings.Contains(codexSkill, integrationVersion) {
+	if !strings.Contains(codexSkill, integrationCatalog.PackVersion) {
 		t.Fatalf("resumed migration did not install prefixed Codex skill: %q", codexSkill)
 	}
 	if got := string(readTestFile(t, filepath.Join(root, "AGENTS.md"))); strings.Contains(got, "old root contract") {
@@ -213,7 +213,7 @@ func TestV011MigrationResumesAfterNoMigrateRun(t *testing.T) {
 	}
 	assertNotExists(t, filepath.Join(root, ".claude", "skills", "spec-write", "SKILL.md"))
 	claudeSkill := string(readTestFile(t, filepath.Join(root, ".claude", "skills", "autogo-spec-write", "SKILL.md")))
-	if !strings.Contains(claudeSkill, integrationVersion) {
+	if !strings.Contains(claudeSkill, integrationCatalog.PackVersion) {
 		t.Fatalf("resumed migration did not install prefixed Claude skill: %q", claudeSkill)
 	}
 	assertNotExists(t, filepath.Join(root, ".claude", "skills", "continue", "SKILL.md"))
