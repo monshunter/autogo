@@ -38,7 +38,6 @@ type Report struct {
 	Unchanged       []string
 	LocalModified   []string
 	Conflicts       []string
-	Backups         []string
 	RemovedLegacy   []string
 	RemovedObsolete []string
 	PreservedLegacy []string
@@ -80,7 +79,7 @@ func renderCatalog(adapter agent.Adapter, catalog resources.Catalog) ([]rendered
 	seen := make(map[string]struct{})
 	for _, asset := range assets {
 		assetPath := adapter.Render(asset.Path)
-		relative := filepath.ToSlash(filepath.Join(adapter.AgentDir, filepath.FromSlash(assetPath)))
+		relative := renderAssetRelative(adapter, assetPath)
 		content := adapter.Render(asset.Content)
 		if strings.Contains(content, agent.AgentDirToken) || strings.Contains(content, agent.InstructionsToken) {
 			return nil, nil, fmt.Errorf("resource %s contains unresolved render token", asset.ID)
@@ -113,6 +112,14 @@ func renderCatalog(adapter agent.Adapter, catalog resources.Catalog) ([]rendered
 	return files, blocks, nil
 }
 
+func renderAssetRelative(adapter agent.Adapter, assetPath string) string {
+	path := filepath.FromSlash(assetPath)
+	if assetPath == "skills" || strings.HasPrefix(assetPath, "skills/") {
+		return filepath.ToSlash(filepath.Join(adapter.AgentDir, path))
+	}
+	return filepath.ToSlash(filepath.Join(".autogo", path))
+}
+
 func renderProjectSeeds(catalog resources.Catalog) ([]renderedFile, error) {
 	seeds := catalog.Seeds()
 	files := make([]renderedFile, 0, len(seeds))
@@ -126,8 +133,8 @@ func renderProjectSeeds(catalog resources.Catalog) ([]renderedFile, error) {
 		if err := safefs.ValidateRelative(relative); err != nil {
 			return nil, fmt.Errorf("project seed %s: %w", seed.ID, err)
 		}
-		if !strings.HasPrefix(relative, "docs/") {
-			return nil, fmt.Errorf("project seed %s must be below docs/: %s", seed.ID, relative)
+		if relative != "PROGRESS.md" && !strings.HasPrefix(relative, "docs/") {
+			return nil, fmt.Errorf("project seed %s must be PROGRESS.md or below docs/: %s", seed.ID, relative)
 		}
 		if _, exists := seen[relative]; exists {
 			return nil, fmt.Errorf("duplicate rendered project seed path: %s", relative)
@@ -212,7 +219,7 @@ func Install(options Options) (report Report, returnedError error) {
 	var legacyProjectionPrevious manifest
 	hasLegacyProjection := false
 	if !options.NoMigrateLegacy {
-		legacyProjection, hasLegacyProjection, err = loadLegacyProjectionManifest(root, catalog)
+		legacyProjection, hasLegacyProjection, err = loadLegacyProjectionManifest(root)
 		if err != nil {
 			return report, err
 		}
@@ -230,7 +237,7 @@ func Install(options Options) (report Report, returnedError error) {
 		// A prior --no-migrate-legacy run may already have written the new
 		// manifest while deliberately leaving the old shared resources untouched. Keep
 		// those independently verified hashes available on the next normal run,
-		// and merge retired entries so they can be backed up and removed.
+		// and merge retired entries so they can be removed.
 		for relative, hash := range legacyProjectionPrevious.ManagedFiles {
 			if _, exists := previous.ManagedFiles[relative]; !exists {
 				previous.ManagedFiles[relative] = hash
@@ -257,12 +264,12 @@ func Install(options Options) (report Report, returnedError error) {
 	legacyHashes := map[string]string{}
 	legacyWholeFiles := map[string]bool{}
 	if !options.NoMigrateLegacy {
-		legacyHashes, legacyWholeFiles, err = migrateLegacy(root, adapter, stamp, options.DryRun, tx, &report)
+		legacyHashes, legacyWholeFiles, err = migrateLegacy(root, adapter, options.DryRun, tx, &report)
 		if err != nil {
 			return report, err
 		}
 		if hasLegacyProjection {
-			if err := migrateLegacyProjectionClaudeBridge(root, legacyProjection, adapter, stamp, options.DryRun, tx, &report); err != nil {
+			if err := migrateLegacyProjectionClaudeBridge(root, legacyProjection, adapter, options.DryRun, tx, &report); err != nil {
 				return report, err
 			}
 		}
@@ -331,10 +338,11 @@ func Install(options Options) (report Report, returnedError error) {
 		ownedByPrevious := previousHash != "" && currentHash == previousHash
 		ownedByLegacy := legacyHash != "" && currentHash == legacyHash
 		ownedByLegacyProjection := legacyProjectionHash != "" && currentHash == legacyProjectionHash
-		if options.Force || ownedByPrevious || ownedByLegacy || ownedByLegacyProjection {
-			if err := backupFile(root, file.relative, adapter.Name, stamp, options.DryRun, tx, &report); err != nil {
-				return report, err
-			}
+		ownedByAnotherAgent, err := fileOwnedByAnotherAgent(root, adapter.Name, file.relative, currentHash, catalog)
+		if err != nil {
+			return report, err
+		}
+		if options.Force || ownedByPrevious || ownedByLegacy || ownedByLegacyProjection || ownedByAnotherAgent {
 			if !options.DryRun {
 				if err := tx.write(file.relative, file.data, file.mode); err != nil {
 					return report, err
@@ -376,8 +384,13 @@ func Install(options Options) (report Report, returnedError error) {
 			report.LocalModified = append(report.LocalModified, relative)
 			continue
 		}
-		if err := backupFile(root, relative, adapter.Name, stamp, options.DryRun, tx, &report); err != nil {
+		shared, err := fileOwnedByAnotherAgent(root, adapter.Name, relative, currentHash, catalog)
+		if err != nil {
 			return report, err
+		}
+		if shared {
+			report.PreservedShared = append(report.PreservedShared, relative)
+			continue
 		}
 		if !options.DryRun {
 			if err := tx.remove(relative); err != nil {
@@ -458,11 +471,6 @@ func Install(options Options) (report Report, returnedError error) {
 		if err != nil {
 			return report, fmt.Errorf("%s: %w", block.relative, err)
 		}
-		if pathExisted {
-			if err := backupFile(root, block.relative, adapter.Name, stamp, options.DryRun, tx, &report); err != nil {
-				return report, err
-			}
-		}
 		if !options.DryRun {
 			mode := fs.FileMode(0o644)
 			if info, err := os.Stat(path); err == nil {
@@ -521,9 +529,6 @@ func Install(options Options) (report Report, returnedError error) {
 			report.PreservedShared = append(report.PreservedShared, relative+"#"+entry.Name)
 			continue
 		}
-		if err := backupFile(root, relative, adapter.Name, stamp, options.DryRun, tx, &report); err != nil {
-			return report, err
-		}
 		if !options.DryRun {
 			mode := fs.FileMode(0o644)
 			if info, err := os.Stat(path); err == nil {
@@ -546,7 +551,7 @@ func Install(options Options) (report Report, returnedError error) {
 		}
 	}
 	if hasLegacyProjection && !options.NoMigrateLegacy {
-		if err := removeLegacyProjectionManifestIfFullyMigrated(root, legacyProjection, adapter, catalog, stamp, options.DryRun, tx, &report); err != nil {
+		if err := removeLegacyProjectionManifestIfFullyMigrated(root, legacyProjection, catalog, options.DryRun, tx, &report); err != nil {
 			return report, err
 		}
 	}
@@ -589,32 +594,20 @@ func blockUsedByAnotherAgent(root, currentAgent, relative string, entry blockRec
 	return false, nil
 }
 
-func backupFile(root, sourceRelative, agentName, stamp string, dryRun bool, tx *transaction, report *Report) error {
-	source, err := safefs.Resolve(root, sourceRelative)
-	if err != nil {
-		return err
-	}
-	data, err := os.ReadFile(source)
-	if err != nil {
-		return err
-	}
-	info, err := os.Stat(source)
-	if err != nil {
-		return err
-	}
-	backupRelative := filepath.ToSlash(filepath.Join(".autogo", "backups", stamp, agentName, filepath.FromSlash(sourceRelative)))
-	for _, existing := range report.Backups {
-		if existing == backupRelative {
-			// The same source can be transformed twice in one migration. Keep the
-			// first snapshot, which is the true pre-migration content.
-			return nil
+func fileOwnedByAnotherAgent(root, currentAgent, relative, currentHash string, catalog resources.Catalog) (bool, error) {
+	for _, agentName := range agent.Names() {
+		if agentName == currentAgent {
+			continue
+		}
+		other, found, err := loadManifest(root, agentName, catalog)
+		if err != nil {
+			return false, err
+		}
+		if found && other.ManagedFiles[relative] == currentHash {
+			return true, nil
 		}
 	}
-	report.Backups = append(report.Backups, backupRelative)
-	if dryRun {
-		return nil
-	}
-	return tx.write(backupRelative, data, info.Mode().Perm())
+	return false, nil
 }
 
 func writeConflict(root, sourceRelative string, data []byte, agentName, stamp string, dryRun bool, tx *transaction, report *Report) error {

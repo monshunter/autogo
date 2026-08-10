@@ -1,43 +1,39 @@
 ---
 name: autogo-plan-review
-description: "只读审查计划的顺序、覆盖、验证、Human Gate 和回滚；在复杂计划进入实现前使用。"
+description: "只读审查 Plan 的 Phase 与 Item 是否简单、有序、原子且覆盖目标；在正式 Plan 新建或实质调整后、进入执行前，或执行中发现粒度不合适时使用。"
 ---
 # autogo-plan-review
 ## 目标
-只读审查 Plan 的可执行性、顺序、覆盖范围、风险门禁、验证和回滚。
-## 触发条件
-- 复杂 Plan 进入实现前
-- 计划因调查、失败或范围变化被更新
-
+只读审查正式 Plan 是否是一份简单、可执行的 Phase Checklist，并确认每个 Phase 和 Item 都处在合适的任务粒度。
 ## 输入与发现
-- Progress 中当前父 Plan、受管子 Spec 和状态
-- Plan、Spec、Design、当前代码事实和风险工作流
+- Progress 中当前 Objective 和 Plan
+- Plan、相关 Spec/Design、当前代码事实和批准范围
 
 ## 输出与持久制品
 - PASS / PASS_WITH_NOTES / FAIL / BLOCKED
-- 遗漏步骤、错误依赖、验证不足和范围扩张发现
-- 修订建议、下一路由和已回写的 Progress Stage/Next Action
+- 缺失任务、错误顺序、粒度过大或实现细节化等发现
+- 修订建议、下一路由和 Review 记录
 
 ## 副作用与 Human Gate
-默认只读被审 Plan；只可写 Review 记录和 Progress 结论。
+默认只读被审 Plan；只可写 Review 记录。
 
 ## 执行步骤
-1. 检查 Plan 的 `managed_specs` 与 Progress 子 Spec 集合、状态和依赖一致
-2. 检查每个 Plan Item 对 Child Spec / Acceptance ID 的追溯关系
-3. 检查真实文件/组件/命令入口是否存在
-4. 检查契约、数据、测试、文档、部署和回滚覆盖
-5. 检查并行写入边界和 Human Gate
-6. 只记录发现，不隐式修改 Plan
-7. 将 Verdict 和下一 ready Spec/阶段回写 Progress；PASS 不代表 Checklist 已执行
+1. 检查 Plan 是否只有一份文档，并以目标、范围和有序 Phase Checklist 为主体
+2. 检查每个 Phase 是否只表达一个边界清楚的小目标
+3. 检查每个 Item 是否可以一次领取、执行和勾选，且没有把实现步骤、文件清单或验证日志当作任务
+4. 检查 Phase 顺序是否合理，是否覆盖当前批准目标且没有范围扩张
+5. 检查相关 Spec / AC 链接是否放在对应 Phase，且没有复制 Spec 正文或状态表
+6. 检查 Plan 是否引入独立 Checklist、执行过程、验证记录或额外状态字段
+7. 只记录发现，不隐式修改 Plan；将 Verdict 和下一阶段写入 Review 制品
+8. `PASS` 或可继续的 `PASS_WITH_NOTES` 才允许执行第一条 Item；目标、范围、Phase、顺序或验收覆盖实质调整后必须重新审查
 
 ## 验证与完成
-- 计划可由另一 Agent 按步骤执行
-- 关键失败点有恢复方案
-- Plan 可完整管理所有子 Spec，且没有孤立或未追溯的验收项
-- R2/R3 验证强度与风险一致
+- 另一 Agent 可以直接从下一条未勾选 Item 继续工作
+- Phase 与 Item 的粒度小而清楚，没有笼统阶段或微观实现步骤
+- 所有 Item 都服务于 Plan 目标，且没有重复状态 owner
+- Review PASS 不代表 Checklist 已执行，也不更新 Progress
 
 ## 失败、重试与幂等
-计划问题返回 autogo-plan-write；上层设计/规范问题返回对应 Skill。
-- 重复执行前读取当前文件、Git 和运行状态；不重复创建已存在制品或重复执行已生效副作用。
-- 相同失败再次出现时停止机械重试，回到 `autogo-investigate` 或上层设计。
+Plan 问题返回 autogo-plan-write 并在修订后重新审查；上层目标、设计或规范问题返回对应 Skill。`FAIL` 不关闭 Plan，也不触发普通回滚。
+- 重复审查前读取当前 Plan，结论只针对当前内容。
 - 状态和文档由 Agent 自动维护，不要求用户执行 Harness CRUD 命令。

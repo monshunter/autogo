@@ -5,6 +5,6 @@
 - 安装器一次性初始化全部标准子工作区，每个工作区自带 `README.md` 和 `INDEX.md`；
 - 初始化文件只在缺失时创建，随后归项目所有，重复安装不覆盖已有内容；
 - 用户通过自然语言提出目标，无需运行文档 CRUD 命令；
-- Agent 根据风险和任务上下文自动创建、更新、索引和归档制品；
-- 父 Plan 管理子 Spec；二者与根 `PROGRESS.md` 保持一致，Checklist 只按 Evidence 更新；
-- 模板由 AutoGo 随所选 Agent Harness 安装，并由 Agent 根据已安装资源索引定位。
+- Agent 根据 Fast / Standard 路由、实际风险信号和任务上下文自动创建、更新、索引和归档制品；Fast 不创建 Objective、Plan 或 Review；
+- 根 `PROGRESS.md` 只追踪 Objective 三态和内嵌 Plans Checklist；正式 Plan 使用按 Phase 组织的单文件 Checklist，不拆分第二份状态文件；
+- 完整参考样例由 AutoGo 安装到 `.autogo/templates/`，Agent 结合真实项目事实仿写，不复制样例事实。

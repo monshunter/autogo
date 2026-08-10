@@ -1,53 +1,48 @@
 ---
 name: autogo-change-intake
-description: "评估新请求的范围与 R0–R3 风险，并选择最小充分工作流；在功能、Bug、重构、运维或调研开始时使用。"
+description: "为已判定为 Standard 的授权变更建立或调整 Objective、正式 Plan 和执行边界；在首次写入、新独立交付、目标或范围实质变化，或恢复后需重新路由时使用；纯回答、Review-only、Diagnose-only 和未授权调查不触发，Fast 也不调用本 Skill。"
 ---
 # autogo-change-intake
 ## 目标
-从 `PROGRESS.md` 接收或登记自然语言目标，以父 Plan 管理子 Spec，将当前 ready Spec 转成最小充分执行路径；由 Agent 维护完整循环，而不是要求用户执行 CRUD。
-## 触发条件
-- 出现新的功能、Bug、重构、文档、运维或调研请求
-- 当前任务范围、风险或成功标准发生变化
-- autogo-work-continue 恢复后需要重新路由
-
+为根合同已经判定为 Standard 的授权变更建立可恢复入口：对账一个 Objective，立即创建至少一份正式 Plan，并在第一条 Phase Item 执行前路由 Plan Review。
 ## 输入与发现
 - 用户目标、约束、非目标和成功标准
 - 根及所有受影响组件的项目指令规则链
-- `PROGRESS.md` 中的 Objective、父 Plan、子 Spec、依赖和当前焦点
+- `PROGRESS.md` 中的 Objective 区块、Objective 三态和内嵌 Plans Checklist
 - 现有代码、测试、运行状态及相关 Spec/Plan
 
 ## 输出与持久制品
-- 已创建或对账的 Objective → Plan → Spec 状态及唯一当前 ready Spec
-- 任务类型、影响范围、R0–R3、工作流和 Done When
-- 需要复用、创建或更新的最小制品集合
-- 下一 Skill、验证计划以及必要 Human Gate
-- 已回写的 Progress 当前焦点、状态、Next Action；仅复杂并行、复杂 DAG 或 R3 协调需要时考虑 Workgraph
+- 已创建或对账的 Objective、授权范围、非目标、成功标准和系统不变量
+- `PROGRESS.md` 中包含名称和路径的 Plans Checklist
+- 至少一份使用 Phase Checklist 的正式 `PLAN-<编号>.md`
+- 必要的风险控制方向、局部 Skill 路径、验证范围和 Human Gate
+- Plan Review 入口；Review 通过前不执行第一条 Phase Item
 
 ## 副作用与 Human Gate
 可创建或更新必要文档与进度；不得在 Intake 阶段执行生产、删除、权限或不可逆副作用。
 
 ## 执行步骤
-1. 先读取 `PROGRESS.md`；不存在则为当前真实目标创建最小 Objective、父 Plan 和子 Spec
-2. 用 Git、代码、测试和运行事实对账 Progress，区分规范事实、实际事实、历史记录和假设
-3. 首次使用且缺少完成当前任务所必需的项目事实入口时，先路由 `autogo-harness-init`；不得机械初始化整个仓库
-4. 将目标拆为一个父 Plan 管理的可独立验收子 Spec，登记依赖和优先级；复用现有条目，不重复创建
-5. 只领取依赖已满足、最高优先级的一个 ready Spec 并标记 in_progress
-6. 识别受影响语义组件与跨组件契约，按最高风险维度判定风险，无法判断时上调
-7. 应用渐进式形式化，避免为低风险任务创建全套长篇文档
-8. 选择最小充分 Skill 路径并直接开始；只在不可推断决策点请求用户
-9. 范围变化时重新 Intake，更新父 Plan 和子 Spec，不让旧 Plan 静默扩张
-10. 退出前回写 Progress 的 Stage、Status、Next Action 和 Last Reconciled
+1. 确认请求具有写入授权且已进入 Standard；否则返回根合同，不隐式升级只读请求或 Fast
+2. 读取项目指令、Git、工作树、`PROGRESS.md`、代码、测试、环境和相关正式制品；确认或建立独立语义分支
+3. 用当前事实明确 Objective、授权范围、非目标、成功标准和必要系统不变量；无法推断且会改变产品语义或重大副作用时准备 Human Gate brief
+4. 同一结果存在未完成 Objective 时对账复用；只有独立交付结果才创建新的 Objective
+5. 立即创建至少一份正式 Plan，并在 Progress 中写入名称和路径链接；不预建未来占位 Plan
+6. 调用 autogo-plan-write，把当前 Plan 写成目标、范围和有序 Phase Checklist；未知实现不得预填为事实
+7. 从实际风险信号选择 Investigation、Spec、Design、TDD、E2E、Deploy 等必要局部能力，不复制其触发细节
+8. 将 Objective 汇总为 `正在处理`，并在第一条 Phase Item 前调用 autogo-plan-review
+9. Plan Review `FAIL` 时修订对应 owner 并重审；`PASS` 或可继续的 `PASS_WITH_NOTES` 后才返回执行 Skill
+10. 目标、范围或成功标准变化时重新 Intake；只影响 Phase、顺序或验收覆盖时更新 Plan 并重新 Plan Review
 
 ## 验证与完成
-- 风险与工作流一致
-- Done When 可由测试或 Evidence 验证
-- 当前 Spec 唯一归属于一个父 Plan，Plan 掌握全部子 Spec 和依赖
-- 当前焦点只指向一个可执行 Spec；并行领取具有明确 Agent/Worktree 边界
+- 请求确有写入授权且 Standard 路由成立
+- 成功标准可以由当前测试或运行结果验证
+- 每个 Plan 只内嵌于一个 Objective，Objective 的状态严格按其 Plans Checklist 汇总
+- 当前 Objective 至少有一份正式 Plan，且 Plan Review 已在执行前通过
 - 所有受影响组件规则已加载
-- 没有要求用户手工创建 Work、Doc 或 Component
+- 没有为只读请求或 Fast 创建 Objective、Plan 或 Review
 
 ## 失败、重试与幂等
-事实不足时路由 autogo-investigate；产品语义有多种合理解释时先给推荐方案，只提出当前唯一必须决策的问题。
+事实不足时先路由 autogo-investigate；产品语义有多种合理解释时先完成安全准备，再提交 decision-ready Human Gate brief。
 - 重复执行前读取当前文件、Git 和运行状态；不重复创建已存在制品或重复执行已生效副作用。
 - 相同失败再次出现时停止机械重试，回到 `autogo-investigate` 或上层设计。
 - 状态和文档由 Agent 自动维护，不要求用户执行 Harness CRUD 命令。

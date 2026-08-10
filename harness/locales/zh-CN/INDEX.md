@@ -1,22 +1,28 @@
 # Skill Index
 
-- [`autogo-change-intake`](skills/autogo-change-intake/SKILL.md)
-- [`autogo-work-continue`](skills/autogo-work-continue/SKILL.md)
-- [`autogo-investigate`](skills/autogo-investigate/SKILL.md)
-- [`autogo-spec-write`](skills/autogo-spec-write/SKILL.md)
-- [`autogo-spec-review`](skills/autogo-spec-review/SKILL.md)
-- [`autogo-solution-design`](skills/autogo-solution-design/SKILL.md)
-- [`autogo-design-review`](skills/autogo-design-review/SKILL.md)
-- [`autogo-plan-write`](skills/autogo-plan-write/SKILL.md)
-- [`autogo-plan-review`](skills/autogo-plan-review/SKILL.md)
-- [`autogo-change-implement`](skills/autogo-change-implement/SKILL.md)
-- [`autogo-tdd`](skills/autogo-tdd/SKILL.md)
-- [`autogo-change-review`](skills/autogo-change-review/SKILL.md)
-- [`autogo-e2e-run`](skills/autogo-e2e-run/SKILL.md)
-- [`autogo-env-manage`](skills/autogo-env-manage/SKILL.md)
-- [`autogo-deploy`](skills/autogo-deploy/SKILL.md)
-- [`autogo-change-close`](skills/autogo-change-close/SKILL.md)
-- [`autogo-bug-report`](skills/autogo-bug-report/SKILL.md)
-- [`autogo-session-review`](skills/autogo-session-review/SKILL.md)
-- [`autogo-harness-init`](skills/autogo-harness-init/SKILL.md)
-- [`autogo-harness-evolve`](skills/autogo-harness-evolve/SKILL.md)
+- `autogo-change-intake`
+- `autogo-instruction-resolve`
+- `autogo-work-continue`
+- `autogo-investigate`
+- `autogo-spec-write`
+- `autogo-spec-review`
+- `autogo-solution-design`
+- `autogo-design-review`
+- `autogo-plan-write`
+- `autogo-plan-review`
+- `autogo-change-implement`
+- `autogo-tdd`
+- `autogo-change-review`
+- `autogo-e2e-run`
+- `autogo-env-manage`
+- `autogo-deploy`
+- `autogo-change-close`
+- `autogo-bug-report`
+- `autogo-rally`
+- `autogo-doc-index`
+- `autogo-session-review`
+- `autogo-harness-init`
+- `autogo-harness-validate`
+- `autogo-harness-evolve`
+
+实际 Skill 路径由所选 Agent 决定：Codex 使用 `.agents/skills/`，Claude Code 使用 `.claude/skills/`。

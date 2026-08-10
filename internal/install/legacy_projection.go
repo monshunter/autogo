@@ -23,7 +23,7 @@ type legacyProjectionManifest struct {
 	ManagedBlocks     map[string]blockRecord `json:"managed_blocks"`
 }
 
-func loadLegacyProjectionManifest(root string, catalog resources.Catalog) (legacyProjectionManifest, bool, error) {
+func loadLegacyProjectionManifest(root string) (legacyProjectionManifest, bool, error) {
 	path, err := safefs.Resolve(root, legacyProjectionManifestRelative)
 	if err != nil {
 		return legacyProjectionManifest{}, false, err
@@ -43,10 +43,7 @@ func loadLegacyProjectionManifest(root string, catalog resources.Catalog) (legac
 	if value.SchemaVersion != 2 || value.DistributionModel != "installer-only-native-agent-first" {
 		return legacyProjectionManifest{}, false, nil
 	}
-	allowedFiles, allowedBlocks, err := legacyProjectionAllowlist(catalog)
-	if err != nil {
-		return legacyProjectionManifest{}, false, err
-	}
+	allowedFiles, allowedBlocks := legacyProjectionAllowlist()
 	for relative, hash := range value.ManagedFiles {
 		if err := safefs.ValidateRelative(relative); err != nil {
 			return legacyProjectionManifest{}, false, fmt.Errorf("unsafe legacy managed file: %w", err)
@@ -72,33 +69,18 @@ func loadLegacyProjectionManifest(root string, catalog resources.Catalog) (legac
 	return value, true, nil
 }
 
-func legacyProjectionAllowlist(catalog resources.Catalog) (map[string]struct{}, map[string]string, error) {
+func legacyProjectionAllowlist() (map[string]struct{}, map[string]string) {
 	allowedFiles := make(map[string]struct{})
-	codex, err := agent.Resolve("codex")
-	if err != nil {
-		return nil, nil, err
-	}
-	codexFiles, _, err := renderCatalog(codex, catalog)
-	if err != nil {
-		return nil, nil, err
-	}
-	for _, file := range codexFiles {
-		if strings.HasPrefix(file.relative, ".agents/skills/") {
-			continue
-		}
-		allowedFiles[file.relative] = struct{}{}
-	}
-	claude, err := agent.Resolve("claude-code")
-	if err != nil {
-		return nil, nil, err
-	}
-	if _, _, err := renderCatalog(claude, catalog); err != nil {
-		return nil, nil, err
-	}
 	for _, relative := range legacyUnprefixedSkillPaths(".agents") {
 		allowedFiles[relative] = struct{}{}
 	}
 	for _, relative := range legacyUnprefixedSkillPaths(".claude") {
+		allowedFiles[relative] = struct{}{}
+	}
+	for _, relative := range retiredManagedPaths(".agents", "AGENTS.md") {
+		allowedFiles[relative] = struct{}{}
+	}
+	for _, relative := range retiredManagedPaths(".claude", "CLAUDE.md") {
 		allowedFiles[relative] = struct{}{}
 	}
 	allowedFiles[".claude/skills/continue/SKILL.md"] = struct{}{}
@@ -109,7 +91,7 @@ func legacyProjectionAllowlist(catalog resources.Catalog) (map[string]struct{}, 
 		"docs/AGENTS.md": "DOCS-CONTRACT",
 		"docs/README.md": "DOCS-README",
 		"CLAUDE.md":      "CLAUDE-BRIDGE",
-	}, nil
+	}
 }
 
 func previousFromLegacyProjection(value legacyProjectionManifest, adapter agent.Adapter, autogoVersion string, catalog resources.Catalog) manifest {
@@ -128,7 +110,7 @@ func previousFromLegacyProjection(value legacyProjectionManifest, adapter agent.
 	return previous
 }
 
-func migrateLegacyProjectionClaudeBridge(root string, value legacyProjectionManifest, adapter agent.Adapter, stamp string, dryRun bool, tx *transaction, report *Report) error {
+func migrateLegacyProjectionClaudeBridge(root string, value legacyProjectionManifest, adapter agent.Adapter, dryRun bool, tx *transaction, report *Report) error {
 	if adapter.Name != "claude-code" {
 		return nil
 	}
@@ -155,9 +137,6 @@ func migrateLegacyProjectionClaudeBridge(root string, value legacyProjectionMani
 		report.LocalModified = append(report.LocalModified, "CLAUDE.md#CLAUDE-BRIDGE")
 		return nil
 	}
-	if err := backupFile(root, "CLAUDE.md", adapter.Name, stamp, dryRun, tx, report); err != nil {
-		return err
-	}
 	if !dryRun {
 		// The legacy manifest did not record whether it created CLAUDE.md or inserted a
 		// bridge into a project-owned empty file. Preserve the inode
@@ -174,7 +153,7 @@ func migrateLegacyProjectionClaudeBridge(root string, value legacyProjectionMani
 	return nil
 }
 
-func removeLegacyProjectionManifestIfFullyMigrated(root string, value legacyProjectionManifest, adapter agent.Adapter, catalog resources.Catalog, stamp string, dryRun bool, tx *transaction, report *Report) error {
+func removeLegacyProjectionManifestIfFullyMigrated(root string, value legacyProjectionManifest, catalog resources.Catalog, dryRun bool, tx *transaction, report *Report) error {
 	pending, err := legacyProjectionMigrationPending(root, value, catalog)
 	if err != nil {
 		return err
@@ -189,9 +168,6 @@ func removeLegacyProjectionManifestIfFullyMigrated(root string, value legacyProj
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	} else if err != nil {
-		return err
-	}
-	if err := backupFile(root, legacyProjectionManifestRelative, adapter.Name, stamp, dryRun, tx, report); err != nil {
 		return err
 	}
 	if !dryRun {

@@ -44,15 +44,13 @@ func Seeds() []Seed {
 
 func TestCatalogShapeAndContent(t *testing.T) {
 	files := Files()
-	if got, want := len(files), 43; got != want {
+	if got, want := len(files), 42; got != want {
 		t.Fatalf("Files() count = %d, want %d", got, want)
 	}
 
 	wantKinds := map[string]int{
-		"skills/":    20,
-		"templates/": 16,
-		"workflows/": 1,
-		"internal/":  4,
+		"skills/":    28,
+		"templates/": 12,
 	}
 	gotKinds := map[string]int{}
 	seen := make(map[string]struct{}, len(files))
@@ -95,8 +93,23 @@ func TestCatalogShapeAndContent(t *testing.T) {
 			"{{HARNESS_" + "VERSION}}",
 			"harness-" + "version",
 		} {
-			if strings.Contains(asset.Content, forbidden) {
+			sharedAgentGuide := asset.Path == "README.md" || asset.Path == "INDEX.md"
+			if strings.Contains(asset.Content, forbidden) && !sharedAgentGuide {
 				t.Errorf("asset %q contains host-specific content %q", asset.Path, forbidden)
+			}
+		}
+		if strings.HasPrefix(asset.Path, "templates/") {
+			if strings.HasSuffix(asset.Path, ".tmpl") {
+				t.Errorf("reference example retains template suffix: %q", asset.Path)
+			}
+			if strings.HasPrefix(asset.Content, "---\n") {
+				t.Errorf("reference example starts with YAML Front Matter: %q", asset.Path)
+			}
+			if strings.Contains(asset.Content, "{{") {
+				t.Errorf("reference example contains a template variable: %q", asset.Path)
+			}
+			if strings.Count(asset.Content, "\n") < 10 {
+				t.Errorf("reference example is too small to demonstrate a complete document: %q", asset.Path)
 			}
 		}
 	}
@@ -109,20 +122,53 @@ func TestCatalogShapeAndContent(t *testing.T) {
 	for _, forbiddenPath := range []string{
 		"skills/continue/SKILL.md",
 		"skills/evo/SKILL.md",
+		"templates/project/WORKGRAPH.yaml",
+		"templates/workspace/INDEX.md",
+		"templates/workspace/README.md",
+		"workflows/RISK-WORKFLOWS.md",
 	} {
 		if _, ok := seen[forbiddenPath]; ok {
-			t.Errorf("legacy alias was included: %q", forbiddenPath)
+			t.Errorf("forbidden asset was included: %q", forbiddenPath)
 		}
 	}
 	for _, requiredPath := range []string{
-		"templates/component/{{INSTRUCTIONS_FILE}}.tmpl",
-		"templates/project/{{INSTRUCTIONS_FILE}}.project-context.md.tmpl",
-		"internal/build_index.py",
-		"internal/resolve_agents.py",
-		"internal/validate_harness.py",
+		"templates/component/component-agent-contract.md",
+		"templates/project/project-context.md",
+		"skills/autogo-doc-index/scripts/build_index.py",
+		"skills/autogo-rally/scripts/rally.py",
+		"skills/autogo-instruction-resolve/scripts/resolve_agents.py",
+		"skills/autogo-harness-validate/scripts/validate_harness.py",
 	} {
 		if _, ok := seen[requiredPath]; !ok {
 			t.Errorf("required asset is missing: %q", requiredPath)
+		}
+	}
+	for _, asset := range files {
+		if strings.HasPrefix(asset.Path, "internal/") {
+			t.Errorf("shared internal asset is forbidden: %q", asset.Path)
+		}
+		if !strings.HasSuffix(asset.Path, ".py") {
+			continue
+		}
+		parts := strings.Split(asset.Path, "/")
+		if len(parts) < 4 || parts[0] != "skills" || parts[2] != "scripts" {
+			t.Errorf("Python script is not self-contained by an owner Skill: %q", asset.Path)
+			continue
+		}
+		ownerPath := strings.Join(parts[:2], "/") + "/SKILL.md"
+		if _, ok := seen[ownerPath]; !ok {
+			t.Errorf("Python script owner Skill is missing: %q", ownerPath)
+			continue
+		}
+		var ownerContent string
+		for _, candidate := range files {
+			if candidate.Path == ownerPath {
+				ownerContent = candidate.Content
+				break
+			}
+		}
+		if !strings.Contains(ownerContent, "{{AGENT_DIR}}/"+asset.Path) {
+			t.Errorf("owner Skill %q does not reference bundled script %q", ownerPath, asset.Path)
 		}
 	}
 }
@@ -140,9 +186,6 @@ func TestChineseMVPCatalogMetadata(t *testing.T) {
 	if DefaultLocale != "zh-CN" {
 		t.Fatalf("default locale = %q, want zh-CN", DefaultLocale)
 	}
-	if !validSHA256(testCatalog.Digest) {
-		t.Fatalf("invalid catalog digest: %q", testCatalog.Digest)
-	}
 	for _, asset := range testCatalog.Files() {
 		for _, token := range []string{"{{AUTOGO_" + "VERSION}}", "{{HARNESS_" + "VERSION}}"} {
 			if strings.Contains(asset.Content, token) {
@@ -159,16 +202,24 @@ func TestLoadRejectsUnavailableEnglishLocale(t *testing.T) {
 	}
 }
 
-func TestLoadRejectsCorruptAndSymlinkedResources(t *testing.T) {
-	t.Run("checksum mismatch", func(t *testing.T) {
+func TestLoadAcceptsChangedContentAndRejectsSymlinkedResources(t *testing.T) {
+	t.Run("changed content", func(t *testing.T) {
 		root := copyTestPack(t)
 		path := filepath.Join(root, "locales", "zh-CN", "README.md")
-		if err := os.WriteFile(path, []byte("corrupt\n"), 0o644); err != nil {
+		const changed = "changed without catalog checksum\n"
+		if err := os.WriteFile(path, []byte(changed), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := Load(root, DefaultLocale); err == nil || !strings.Contains(err.Error(), "checksum mismatch") {
-			t.Fatalf("corrupt resource error = %v", err)
+		catalog, err := Load(root, DefaultLocale)
+		if err != nil {
+			t.Fatalf("load changed resource: %v", err)
 		}
+		for _, asset := range catalog.Files() {
+			if asset.ID == "README.md" && asset.Content == changed {
+				return
+			}
+		}
+		t.Fatal("changed resource content was not loaded")
 	})
 
 	t.Run("symlink", func(t *testing.T) {
@@ -226,16 +277,23 @@ func TestSkillRoutingLivesOnlyInRootContract(t *testing.T) {
 		t.Fatal("root contract is missing")
 	}
 	for _, required := range []string{
-		"## 1. 项目概述 & 项目结构",
-		"由 LLM 在首次接入项目或本节尚未填充时",
-		"```mermaid",
+		"## 1. 项目概述与项目结构",
+		"由 Agent 在首次接入项目或本节尚未填充时",
+		"## 4. Fast / Standard 路由",
+		"## 5. Standard 主循环与 Skill 路由",
+		"Observe → Understand → Decide → Act → Verify → Reconcile → Close",
+		"autogo-plan-write<br/>至少一份正式 Plan",
+		"按 description 与当前事实调用所需能力",
+		"autogo-deploy<br/>预检 / Human Gate / 部署后验证",
+		"从最近仍然必要的 Plan Review",
+		"单个 Skill 只拥有局部能力判断",
 	} {
 		if !strings.Contains(rootContract, required) {
 			t.Errorf("root contract does not contain %q", required)
 		}
 	}
 
-	skillNames := make([]string, 0, 20)
+	skillCount := 0
 	for _, asset := range Files() {
 		if strings.HasPrefix(asset.Path, "skills/") && strings.HasSuffix(asset.Path, "/SKILL.md") {
 			if strings.Contains(asset.Content, routeHeading) {
@@ -249,21 +307,21 @@ func TestSkillRoutingLivesOnlyInRootContract(t *testing.T) {
 				t.Errorf("unexpected skill path %q", asset.Path)
 				continue
 			}
-			skillNames = append(skillNames, parts[1])
+			skillCount++
+			for _, globalHeading := range []string{"## 4. Fast / Standard 路由", "## 5. Standard 主循环与 Skill 路由"} {
+				if strings.Contains(asset.Content, globalHeading) {
+					t.Errorf("skill %q duplicates global workflow heading %q", asset.Path, globalHeading)
+				}
+			}
 		}
 	}
 
-	if got, want := len(skillNames), 20; got != want {
+	if got, want := skillCount, 24; got != want {
 		t.Fatalf("skill count = %d, want %d", got, want)
-	}
-	for _, skillName := range skillNames {
-		if !strings.Contains(rootContract, skillName) {
-			t.Errorf("root contract skill graph does not cover %q", skillName)
-		}
 	}
 }
 
-func TestProgressDrivenPlanSpecLifecycleContract(t *testing.T) {
+func TestProgressTracksOnlyObjectivesAndPlans(t *testing.T) {
 	assets := make(map[string]string)
 	for _, asset := range Files() {
 		assets[asset.Path] = asset.Content
@@ -280,21 +338,39 @@ func TestProgressDrivenPlanSpecLifecycleContract(t *testing.T) {
 		t.Fatal("root contract is missing")
 	}
 	for _, required := range []string{
-		"Objective → Plan → Spec",
-		"Plan 管理 Spec 的统一生命周期",
-		"每轮工作固定执行",
-		"U[用户目标] --> PG[读取或初始化 PROGRESS.md]",
-		"当前 Spec 关闭后汇总父 Plan",
-		"文档的 draft/review/approved/superseded 表示制品生命周期",
-		"仍有 ready Spec?",
+		"Fast = 明确 AND 局部 AND 可逆 AND 可验",
+		"不创建 Objective、正式 Plan 或正式 Review",
+		"Fast 不创建 Objective",
+		"Observe → Understand → Decide → Act → Verify → Reconcile → Close",
+		"autogo-change-intake<br/>Objective / Scope",
+		"autogo-plan-write<br/>至少一份正式 Plan",
+		"按 description 与当前事实调用所需能力",
+		"autogo-change-review",
+		"Reconcile 到对应 owner",
+		"autogo-deploy<br/>预检 / Human Gate / 部署后验证",
+		"autogo-change-close",
+		"从最近仍然必要的 Plan Review",
+		"立即创建至少一份 `PLAN-<编号>.md`",
+		"第一条 Phase Item 执行前通过 Plan Review",
+		"实现和定向验证后的 Change Review",
+		"`FAIL`：定位不一致，修订对应 owner",
+		"普通失败不自动回滚",
+		"`Waiting` 时 Objective 保持 `正在处理`",
+		"`Cancelled` 时先在 Journal 记录取消",
+		"自动选择同一 Objective 的下一未完成 Plan",
+		"Plan 和 `PROGRESS.md` 不写 Evidence",
 	} {
 		if !strings.Contains(rootContract, required) {
 			t.Errorf("root lifecycle contract does not contain %q", required)
 		}
 	}
 	for _, forbidden := range []string{
-		"Objective/Workstream/Change",
-		"仅跨阶段、跨会话或需要全局视图时维护根",
+		"R0", "R1", "R2", "R3",
+		"需要正式 Plan 时",
+		"需要正式 Plan?",
+		"正式 Plan 存在时",
+		"回写结果 / Evidence / PROGRESS.md",
+		"失败立即回滚",
 	} {
 		if strings.Contains(rootContract, forbidden) {
 			t.Errorf("root lifecycle contract retains obsolete rule %q", forbidden)
@@ -314,26 +390,52 @@ func TestProgressDrivenPlanSpecLifecycleContract(t *testing.T) {
 		}
 	}
 
+	progress := ""
+	for _, seed := range Seeds() {
+		if seed.Path == "PROGRESS.md" {
+			progress = seed.Content
+			break
+		}
+	}
+	for _, required := range []string{
+		"## 使用规则", "## 格式样例", "## Objectives", "ID: OBJ-001", "Objective: 完成示例功能", "Status: 正在处理", "Plans:",
+		"- [x] [PLAN-001：完成基础实现](docs/plans/PLAN-001.md)", "- [ ] [PLAN-002：完成验证与收口](docs/plans/PLAN-002.md)",
+		"`还没开始`", "`正在处理`", "`已完成`", "追加一个 Objective 区块",
+	} {
+		if !strings.Contains(progress, required) {
+			t.Errorf("root PROGRESS.md seed does not contain %q", required)
+		}
+	}
+	if rules, example, objectives := strings.Index(progress, "## 使用规则"), strings.Index(progress, "## 格式样例"), strings.Index(progress, "## Objectives"); !(rules < example && example < objectives) {
+		t.Errorf("root PROGRESS.md sections are not ordered as rules, example, Objectives")
+	}
+	if objectives := strings.Index(progress, "## Objectives"); objectives < 0 || strings.TrimSpace(progress[objectives+len("## Objectives"):]) != "" {
+		t.Errorf("root PROGRESS.md seed must keep the real Objectives area empty")
+	}
+	for _, forbidden := range []string{
+		"## Plans", "| ID | Objective", "## Specs", "## Blockers", "## Evidence", "Current Spec", "Spec IDs", "AC / Evidence", "Next Action", "Human Gate",
+	} {
+		if strings.Contains(progress, forbidden) {
+			t.Errorf("root PROGRESS.md seed contains Plan-internal detail %q", forbidden)
+		}
+	}
 	assertAssetContains(
-		"templates/project/PROGRESS.md.tmpl",
-		"- Objective:", "- Plan:", "- Spec:",
-		"## Objectives, Plans, and Child Specs", "## Plan / Spec Registry", "Plan Artifact", "Spec Artifact",
+		"templates/documents/plan.md",
+		"## 目标与范围", "## Phase 1：", "- [ ] 1.1 ", "## Phase 3：",
+	)
+	plan := assets["templates/documents/plan.md"]
+	for _, forbidden := range []string{"## 子 Spec 与依赖", "## 执行步骤", "## 核对清单", "PLAN-ITEM", "Evidence", "恢复点", "Checkpoint", "Done When", "失败处理", "逐项回滚"} {
+		if strings.Contains(plan, forbidden) {
+			t.Errorf("Plan reference example contains retired execution-control content %q", forbidden)
+		}
+	}
+	assertAssetContains(
+		"templates/documents/spec.md",
+		"父 Plan：", "AC-001", "## 验收证据",
 	)
 	assertAssetContains(
-		"templates/documents/plan.md.tmpl",
-		"managed_specs:", "## 子 Spec 与依赖", "Child Spec / Acceptance", "## Checklist",
-	)
-	assertAssetContains(
-		"templates/documents/spec.md.tmpl",
-		"parent_plan:", "AC-001", "## 验收 Evidence",
-	)
-	assertAssetContains(
-		"templates/project/WORKGRAPH.yaml.tmpl",
-		"kind: plan", "parent: OBJ-001", "kind: spec", "parent: PLAN-001",
-	)
-	assertAssetContains(
-		"internal/validate_harness.py",
-		"LIFECYCLE_SKILLS", "ROOT_LIFECYCLE", "LIFECYCLE_TEMPLATE", "SKILL_LIFECYCLE",
+		"skills/autogo-harness-validate/scripts/validate_harness.py",
+		"ROOT_WORKFLOW_MARKERS", "SKILL_WORKFLOW_MARKERS", "ROOT_RETIRED_RISK", "REFERENCE_EXAMPLE",
 	)
 
 	for _, skill := range []string{
@@ -357,10 +459,55 @@ func TestProgressDrivenPlanSpecLifecycleContract(t *testing.T) {
 	} {
 		assertAssetContains("skills/"+skill+"/SKILL.md", "Progress")
 	}
-	assertAssetContains("skills/autogo-plan-write/SKILL.md", "managed_specs", "Child Spec / Acceptance ID")
-	assertAssetContains("skills/autogo-change-implement/SKILL.md", "验证成功后才勾选")
-	assertAssetContains("skills/autogo-tdd/SKILL.md", "Red/Green", "才勾选对应 Plan Item/Spec AC")
-	assertAssetContains("skills/autogo-change-close/SKILL.md", "将依赖已满足的 queued Spec 转为 ready")
+	assertAssetContains("skills/autogo-change-intake/SKILL.md", "Fast 也不调用本 Skill", "至少一份正式 Plan", "第一条 Phase Item")
+	assertAssetContains("skills/autogo-plan-write/SKILL.md", "不能把正式 Plan 视为可选", "## Phase N：标题", "Review 通过前不执行第一条 Item")
+	assertAssetContains("skills/autogo-plan-review/SKILL.md", "才允许执行第一条 Item", "实质调整后必须重新审查")
+	assertAssetContains("skills/autogo-change-implement/SKILL.md", "Fast 未创建 Objective、Plan 或 Review", "Standard 的 Progress 与正式制品事实一致", "Fast 默认不创建任何生命周期制品")
+	assertAssetContains("skills/autogo-tdd/SKILL.md", "Red/Green", "Fast 只保留测试 Evidence")
+	assertAssetContains("skills/autogo-change-review/SKILL.md", "进入 Reconcile", "不因普通失败自动回滚", "standalone Review-only", "项目状态也完全只读")
+	assertAssetContains("skills/autogo-work-continue/SKILL.md", "最近一次 Plan Review", "存在下一 Plan 时立即继续")
+	assertAssetContains("skills/autogo-change-close/SKILL.md", "Waiting", "Cancelled", "下一未完成 Plan", "原子 Commit", "Fast 直接按根合同对账")
+	assertAssetContains("skills/autogo-deploy/SKILL.md", "普通失败不自动回滚", "真实状态受损")
+}
+
+func TestRallyRecoveryContract(t *testing.T) {
+	assets := make(map[string]string)
+	for _, asset := range Files() {
+		assets[asset.Path] = asset.Content
+	}
+
+	skill := assets["skills/autogo-rally/SKILL.md"]
+	for _, required := range []string{
+		"类型：Recovery Micro-Skill",
+		"属于真实边界时不触发 Rally",
+		"python3 {{AGENT_DIR}}/skills/autogo-rally/scripts/rally.py",
+		"立即执行该行动",
+		"不改变当前目标、风险或工作流权限",
+	} {
+		if !strings.Contains(skill, required) {
+			t.Errorf("Rally skill does not contain %q", required)
+		}
+	}
+
+	helper := assets["skills/autogo-rally/scripts/rally.py"]
+	for _, required := range []string{"secrets.choice", "--category", "--prefix", "has no workflow authority"} {
+		if !strings.Contains(helper, required) {
+			t.Errorf("Rally helper does not contain %q", required)
+		}
+	}
+
+	for _, block := range Blocks() {
+		if block.Name != "ROOT-CONTRACT" {
+			continue
+		}
+		for _, required := range []string{"Rally 只帮助 Agent 重新锚定目标", "不能掩盖 Human Gate"} {
+			if !strings.Contains(block.Content, required) {
+				t.Errorf("root contract does not contain Rally marker %q", required)
+			}
+		}
+		return
+	}
+	t.Fatal("root contract is missing")
 }
 
 func TestLegacyManualSkillAliasesAreNotPublished(t *testing.T) {
@@ -385,7 +532,7 @@ func TestSkillNamesFollowAgentSkillsSpecification(t *testing.T) {
 		"{{AGENT_DIR}}", ".agent-test",
 		"{{INSTRUCTIONS_FILE}}", "INSTRUCTIONS.md",
 	)
-	legacyNames := make([]string, 0, 20)
+	legacyNames := make([]string, 0, 24)
 	for _, asset := range Files() {
 		if !strings.HasPrefix(asset.Path, "skills/") || !strings.HasSuffix(asset.Path, "/SKILL.md") {
 			continue
@@ -414,34 +561,43 @@ func TestSkillNamesFollowAgentSkillsSpecification(t *testing.T) {
 			t.Errorf("skill %q has invalid front matter delimiters", skillName)
 		} else {
 			keys := make(map[string]struct{})
+			values := make(map[string]string)
 			for _, line := range strings.Split(strings.TrimSpace(frontMatterParts[1]), "\n") {
-				key, _, ok := strings.Cut(line, ":")
+				key, value, ok := strings.Cut(line, ":")
 				if !ok {
 					t.Errorf("skill %q has invalid front matter line %q", skillName, line)
 					continue
 				}
-				keys[strings.TrimSpace(key)] = struct{}{}
+				key = strings.TrimSpace(key)
+				keys[key] = struct{}{}
+				values[key] = strings.Trim(strings.TrimSpace(value), "\"'")
 			}
 			if _, ok := keys["name"]; !ok {
 				t.Errorf("skill %q front matter has no name", skillName)
 			}
 			if _, ok := keys["description"]; !ok {
 				t.Errorf("skill %q front matter has no description", skillName)
+			} else if !strings.Contains(values["description"], "时使用") && !strings.Contains(values["description"], "前使用") && !strings.Contains(values["description"], "后使用") {
+				t.Errorf("skill %q description does not state when to use the Skill", skillName)
 			}
 			if len(keys) != 2 {
 				t.Errorf("skill %q front matter keys = %v, want only name and description", skillName, keys)
 			}
 		}
+		if strings.Contains(asset.Content, "\n## 触发条件\n") {
+			t.Errorf("skill %q keeps usage conditions in the post-trigger body", skillName)
+		}
 		legacyNames = append(legacyNames, strings.TrimPrefix(skillName, "autogo-"))
 	}
-	if got, want := len(legacyNames), 20; got != want {
+	if got, want := len(legacyNames), 24; got != want {
 		t.Fatalf("skill count = %d, want %d", got, want)
 	}
 
 	for _, asset := range Files() {
 		for _, candidate := range []string{asset.ID, asset.Path, asset.Content, render.Replace(asset.Content)} {
 			for _, legacyName := range legacyNames {
-				if containsBareSkillName(candidate, legacyName) {
+				normalizedCandidate := strings.ReplaceAll(candidate, legacyName+".py", "")
+				if containsBareSkillName(normalizedCandidate, legacyName) {
 					t.Errorf("asset %q contains bare legacy skill reference %q", asset.Path, legacyName)
 				}
 			}
@@ -490,13 +646,14 @@ func TestBlockCatalog(t *testing.T) {
 	}
 }
 
-func TestDocsWorkspaceSeedCatalog(t *testing.T) {
+func TestProjectSeedCatalog(t *testing.T) {
 	seeds := Seeds()
-	if got, want := len(seeds), 20; got != want {
+	if got, want := len(seeds), 21; got != want {
 		t.Fatalf("Seeds() count = %d, want %d", got, want)
 	}
 
-	want := make(map[string]struct{}, 20)
+	want := make(map[string]struct{}, 21)
+	want["PROGRESS.md"] = struct{}{}
 	for _, workspace := range []string{
 		"architecture",
 		"bugs",
@@ -655,6 +812,67 @@ func TestEmbeddedPythonHelpersCompileAfterRendering(t *testing.T) {
 		if output, err := command.CombinedOutput(); err != nil {
 			t.Fatalf("compile rendered helper %s: %v\n%s", asset.Path, err, output)
 		}
+	}
+}
+
+func TestRallyHelperBehavior(t *testing.T) {
+	python, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("python3 is unavailable")
+	}
+
+	var helper Asset
+	for _, asset := range Files() {
+		if asset.Path == "skills/autogo-rally/scripts/rally.py" {
+			helper = asset
+			break
+		}
+	}
+	if helper.Path == "" {
+		t.Fatal("Rally helper is missing")
+	}
+
+	filename := filepath.Join(t.TempDir(), "rally.py")
+	if err := os.WriteFile(filename, []byte(helper.Content), helper.Mode); err != nil {
+		t.Fatal(err)
+	}
+	probe := `
+import runpy
+import subprocess
+import sys
+
+path = sys.argv[1]
+namespace = runpy.run_path(path)
+messages = namespace["MESSAGES"]
+prefix = "RALLY: "
+
+for category, expected in messages.items():
+    result = subprocess.run(
+        [sys.executable, path, "--category", category, "--prefix", prefix],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    output = result.stdout.rstrip("\n")
+    assert output.startswith(prefix), output
+    assert output[len(prefix):] in expected, (category, output)
+
+default = subprocess.run([sys.executable, path], capture_output=True, text=True)
+assert default.returncode == 0, default.stderr
+assert default.stdout.rstrip("\n") in {
+    message for category_messages in messages.values() for message in category_messages
+}
+
+invalid = subprocess.run(
+    [sys.executable, path, "--category", "invalid"],
+    capture_output=True,
+    text=True,
+)
+assert invalid.returncode != 0
+`
+	command := exec.Command(python, "-c", probe, filename)
+	if output, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("Rally helper behavior: %v\n%s", err, output)
 	}
 }
 

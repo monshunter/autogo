@@ -23,7 +23,7 @@ const (
 
 // Retired paths are explicit tombstones. Keep an entry here for at least one
 // release after removing or renaming a managed resource so an older manifest
-// can be validated and the stale file can be backed up and retired safely.
+// can be validated and the stale file can be retired safely.
 var legacyUnprefixedSkillNames = []string{
 	"bug-report",
 	"change-close",
@@ -48,8 +48,8 @@ var legacyUnprefixedSkillNames = []string{
 }
 
 var retiredManagedFiles = map[string][]string{
-	"codex":       append(legacyUnprefixedSkillPaths(".agents"), ".agents/workflows/SKILL-GRAPH.md"),
-	"claude-code": append(legacyUnprefixedSkillPaths(".claude"), ".claude/skills/continue/SKILL.md", ".claude/skills/evo/SKILL.md", ".claude/workflows/SKILL-GRAPH.md"),
+	"codex":       retiredManagedPaths(".agents", "AGENTS.md", ".agents/workflows/SKILL-GRAPH.md"),
+	"claude-code": retiredManagedPaths(".claude", "CLAUDE.md", ".claude/skills/continue/SKILL.md", ".claude/skills/evo/SKILL.md", ".claude/workflows/SKILL-GRAPH.md"),
 }
 
 func legacyUnprefixedSkillPaths(agentDir string) []string {
@@ -58,6 +58,44 @@ func legacyUnprefixedSkillPaths(agentDir string) []string {
 		paths = append(paths, filepath.ToSlash(filepath.Join(agentDir, "skills", name, "SKILL.md")))
 	}
 	return paths
+}
+
+func retiredManagedPaths(agentDir, instructionsFile string, extras ...string) []string {
+	paths := legacyUnprefixedSkillPaths(agentDir)
+	for _, name := range []string{"README.md", "build_index.py", "rally.py", "resolve_agents.py", "validate_harness.py"} {
+		paths = append(paths, filepath.ToSlash(filepath.Join(agentDir, "internal", name)))
+	}
+	for _, relative := range []string{
+		"README.md",
+		"INDEX.md",
+		"workflows/RISK-WORKFLOWS.md",
+		"templates/component/component-agent-contract.md",
+		"templates/project/project-context.md",
+		"templates/project/PROGRESS.md",
+		"templates/project/WORKGRAPH.yaml",
+		"templates/workspace/INDEX.md",
+		"templates/workspace/README.md",
+		filepath.ToSlash(filepath.Join("templates", "component", instructionsFile+".tmpl")),
+		filepath.ToSlash(filepath.Join("templates", "project", instructionsFile+".project-context.md.tmpl")),
+		"templates/project/PROGRESS.md.tmpl",
+		"templates/project/WORKGRAPH.yaml.tmpl",
+		"templates/workspace/INDEX.md.tmpl",
+		"templates/workspace/README.md.tmpl",
+	} {
+		paths = append(paths, filepath.ToSlash(filepath.Join(agentDir, filepath.FromSlash(relative))))
+	}
+	for _, name := range []string{"adr", "bug", "design", "evolution", "journal", "operation", "plan", "review", "scenario", "spec"} {
+		paths = append(paths, filepath.ToSlash(filepath.Join(agentDir, "templates", "documents", name+".md")))
+		paths = append(paths, filepath.ToSlash(filepath.Join(agentDir, "templates", "documents", name+".md.tmpl")))
+	}
+	paths = append(paths,
+		".autogo/templates/project/PROGRESS.md",
+		".autogo/templates/project/WORKGRAPH.yaml",
+		".autogo/templates/workspace/INDEX.md",
+		".autogo/templates/workspace/README.md",
+		".autogo/workflows/RISK-WORKFLOWS.md",
+	)
+	return append(paths, extras...)
 }
 
 func isRetiredManagedFile(agentName, relative string) bool {
@@ -86,7 +124,6 @@ type manifest struct {
 	AutogoVersion string                 `json:"autogo_version"`
 	HarnessPack   string                 `json:"harness_pack"`
 	Locale        string                 `json:"locale"`
-	CatalogDigest string                 `json:"catalog_digest"`
 	Agent         string                 `json:"agent"`
 	InstalledAt   string                 `json:"installed_at"`
 	ManagedFiles  map[string]string      `json:"managed_files"`
@@ -105,7 +142,6 @@ func newManifest(agentName, autogoVersion string, catalog resources.Catalog) man
 		AutogoVersion: autogoVersion,
 		HarnessPack:   catalog.PackName,
 		Locale:        catalog.Locale,
-		CatalogDigest: catalog.Digest,
 		Agent:         agentName,
 		InstalledAt:   time.Now().UTC().Format(time.RFC3339),
 		ManagedFiles:  make(map[string]string),
@@ -150,7 +186,7 @@ func loadManifest(root, agentName string, catalog resources.Catalog) (manifest, 
 		value.HarnessPack = resources.PackName
 		value.Locale = resources.DefaultLocale
 	} else {
-		if value.HarnessPack == "" || value.Locale == "" || !validSHA256(value.CatalogDigest) {
+		if value.HarnessPack == "" || value.Locale == "" {
 			return manifest{}, false, fmt.Errorf("manifest %s has incomplete Harness pack provenance", relative)
 		}
 		if value.HarnessPack != resources.PackName {

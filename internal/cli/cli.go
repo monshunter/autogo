@@ -22,7 +22,7 @@ Options:
       --resource-root DIR    Load a Harness pack from DIR (for development/debugging)
   -t, --target DIR           Target project (default: current directory)
       --dry-run              Preview without writing
-      --force                Back up and replace local changes
+      --force                Replace local changes without persistent backups
       --no-migrate-legacy    Skip safe legacy Harness layout migration
   -v, --version              Print the autogo version
   -h, --help                 Show this help
@@ -198,7 +198,7 @@ func printReport(output io.Writer, report install.Report) {
 	if len(report.Conflicts) > 0 {
 		fmt.Fprintln(output, "proposed upstream content was written under .autogo/conflicts/")
 	}
-	fmt.Fprintln(output, "No project task runtime or active project state was installed; the Agent creates PROGRESS.md when the first real work lifecycle starts.")
+	fmt.Fprintln(output, "Project progress is tracked in the root PROGRESS.md; existing content is preserved on reinstall.")
 }
 
 func printItems(output io.Writer, title string, items []string) {

@@ -1,0 +1,59 @@
+# Project Progress
+
+> 项目根目录全局唯一的上层进度视图。由主 Agent 维护，AutoGo 重装不得覆盖。
+
+## 使用规则
+
+- 每个 Objective 使用一个由 `---` 分隔的区块，包含 `ID`、`Objective`、`Status` 和内嵌的 `Plans` Checklist。
+- Objective 状态只允许使用：`还没开始`、`正在处理`、`已完成`。
+- 每个 Plan 包含名称和路径；`[ ]` 表示未完成，`[x]` 表示已完成。
+- Plan 达到自身完成条件并通过当前验证后，才勾选为 `[x]`。
+- Plans 全部未开始时，Objective 使用 `还没开始`；开始处理后且仍有未勾选 Plan 时，使用 `正在处理`；全部 Plans 勾选后，使用 `已完成`。
+- 本文件不记录 Evidence、Blocker、Human Gate 或 Plan 内部执行内容。
+
+## 格式样例
+
+> 以下内容只演示格式，不表示项目真实进度。
+
+---
+ID: OBJ-001
+Objective: 完成示例功能
+Status: 正在处理
+Plans:
+- [x] [PLAN-001：完成基础实现](docs/plans/PLAN-001.md)
+- [ ] [PLAN-002：完成验证与收口](docs/plans/PLAN-002.md)
+---
+
+## Objectives
+
+---
+ID: OBJ-001
+Objective: 根据 project-change-delivery workflow 与 NOTES 更新 AutoGo 的共同规范、Agent 投影、Skills、校验器和测试
+Status: 已完成
+Plans:
+- [x] [PLAN-001：统一项目变更交付合同](docs/plans/PLAN-001.md)
+---
+
+---
+ID: OBJ-002
+Objective: 使 AutoGo Skills 的使用条件在加载前可发现，并清理正文中的无效触发条件章节
+Status: 已完成
+Plans:
+- [x] [PLAN-002：收敛 Skill 发现与正文职责](docs/plans/PLAN-002.md)
+---
+
+---
+ID: OBJ-003
+Objective: 为 AutoGo 根运行合同补充符合当前 Fast / Standard 语义的精简 Skill graph
+Status: 已完成
+Plans:
+- [x] [PLAN-003：补充 Standard 主循环与 Skill 路由图](docs/plans/PLAN-003.md)
+---
+
+---
+ID: OBJ-004
+Objective: 移除 make verify 聚合入口与 Harness 资源内容 checksum 合同
+Status: 已完成
+Plans:
+- [x] [PLAN-004：移除无效资源 checksum 与综合校验入口](docs/plans/PLAN-004.md)
+---

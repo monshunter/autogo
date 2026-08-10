@@ -17,7 +17,7 @@ type legacyManifest struct {
 	Files map[string]string `json:"files"`
 }
 
-func migrateLegacy(root string, adapter agent.Adapter, stamp string, dryRun bool, tx *transaction, report *Report) (map[string]string, map[string]bool, error) {
+func migrateLegacy(root string, adapter agent.Adapter, dryRun bool, tx *transaction, report *Report) (map[string]string, map[string]bool, error) {
 	hashes := make(map[string]string)
 	wholeFiles := make(map[string]bool)
 	manifestRelative := ".harness/manifest.json"
@@ -128,9 +128,6 @@ func migrateLegacy(root string, adapter agent.Adapter, stamp string, dryRun bool
 			report.PreservedLegacy = append(report.PreservedLegacy, relative)
 			continue
 		}
-		if err := backupFile(root, relative, adapter.Name, stamp, dryRun, tx, report); err != nil {
-			return nil, nil, err
-		}
 		if !dryRun {
 			if err := tx.remove(relative); err != nil {
 				return nil, nil, err
@@ -140,9 +137,6 @@ func migrateLegacy(root string, adapter agent.Adapter, stamp string, dryRun bool
 	}
 
 	if recognized && adapter.Name == "codex" {
-		if err := backupFile(root, manifestRelative, adapter.Name, stamp, dryRun, tx, report); err != nil {
-			return nil, nil, err
-		}
 		if !dryRun {
 			if err := tx.remove(manifestRelative); err != nil {
 				return nil, nil, err

@@ -13,7 +13,7 @@ ACCEPTANCE_BIN := $(TEMP_DIR)/go-bin
 ACCEPTANCE_PATH := PATH="$(ACCEPTANCE_BIN):$$PATH" AUTOGO_HOME="$(ACCEPTANCE_HOME)"
 DOC_WORKSPACES := architecture bugs decisions harness/evolution journal operations plans reviews scenarios specs
 
-.PHONY: build cross-build install resource-check format-check test race vet acceptance manifest-check verify clean-build clean-temp prepare-temp
+.PHONY: build cross-build install resource-check format-check test race vet acceptance clean-build clean-temp prepare-temp
 
 build:
 	mkdir -p "$(BUILD_DIR)"
@@ -93,7 +93,11 @@ acceptance: prepare-temp
 	cd "$(TEMP_DIR)" && for workspace in $(DOC_WORKSPACES); do test -f "claude-project/docs/$$workspace/README.md" && test -f "claude-project/docs/$$workspace/INDEX.md"; done
 	cd "$(TEMP_DIR)" && test "$$(find codex-project/docs -mindepth 2 -type f \( -name README.md -o -name INDEX.md \) | wc -l | tr -d ' ')" = 20
 	cd "$(TEMP_DIR)" && test "$$(find claude-project/docs -mindepth 2 -type f \( -name README.md -o -name INDEX.md \) | wc -l | tr -d ' ')" = 20
-	cd "$(TEMP_DIR)" && test ! -e codex-project/PROGRESS.md && test ! -e codex-project/WORKGRAPH.yaml && test ! -e codex-project/docs/specs/SPEC-001.md
+	cd "$(TEMP_DIR)" && test -f codex-project/PROGRESS.md && test -f claude-project/PROGRESS.md
+	cd "$(TEMP_DIR)" && grep -q '^## 使用规则$$' codex-project/PROGRESS.md && grep -q '^## 格式样例$$' codex-project/PROGRESS.md && grep -q '^## Objectives$$' claude-project/PROGRESS.md && grep -q '^- \[x\] \[PLAN-001：完成基础实现\]' codex-project/PROGRESS.md && grep -q '^- \[ \] \[PLAN-002：完成验证与收口\]' codex-project/PROGRESS.md
+	cd "$(TEMP_DIR)" && test "$$(grep -n '^## 使用规则$$' codex-project/PROGRESS.md | cut -d: -f1)" -lt "$$(grep -n '^## 格式样例$$' codex-project/PROGRESS.md | cut -d: -f1)" && test "$$(grep -n '^## 格式样例$$' codex-project/PROGRESS.md | cut -d: -f1)" -lt "$$(grep -n '^## Objectives$$' codex-project/PROGRESS.md | cut -d: -f1)"
+	cd "$(TEMP_DIR)" && ! grep -E -q '^## (Plans|Specs|Blockers|Evidence)|^\| ID \| Objective|Current Spec|Next Action|Human Gate' codex-project/PROGRESS.md && ! grep -E -q '^## (Plans|Specs|Blockers|Evidence)|^\| ID \| Objective|Current Spec|Next Action|Human Gate' claude-project/PROGRESS.md
+	cd "$(TEMP_DIR)" && test ! -e codex-project/WORKGRAPH.yaml && test ! -e codex-project/docs/specs/SPEC-001.md
 	cd "$(TEMP_DIR)" && test ! -e codex-project/.claude && test ! -e claude-project/.agents
 	cd "$(TEMP_DIR)" && test -f codex-project/.autogo/manifests/codex.json
 	cd "$(TEMP_DIR)" && test -f claude-project/.autogo/manifests/claude-code.json
@@ -101,21 +105,45 @@ acceptance: prepare-temp
 	cd "$(TEMP_DIR)" && grep -q '"harness_pack": "core"' codex-project/.autogo/manifests/codex.json
 	cd "$(TEMP_DIR)" && ! grep -q '"harness_[v]ersion":' codex-project/.autogo/manifests/codex.json
 	cd "$(TEMP_DIR)" && grep -q '"locale": "zh-CN"' codex-project/.autogo/manifests/codex.json
-	cd "$(TEMP_DIR)" && grep -Eq '"catalog_digest": "[0-9a-f]{64}"' codex-project/.autogo/manifests/codex.json
-	cd "$(TEMP_DIR)" && test "$$(find codex-project/.agents/skills -type f -name SKILL.md | wc -l | tr -d ' ')" = 20
-	cd "$(TEMP_DIR)" && test "$$(find claude-project/.claude/skills -type f -name SKILL.md | wc -l | tr -d ' ')" = 20
-	cd "$(TEMP_DIR)" && test "$$(find codex-project/.agents -type f | wc -l | tr -d ' ')" = 43
-	cd "$(TEMP_DIR)" && test "$$(find claude-project/.claude -type f | wc -l | tr -d ' ')" = 43
+	cd "$(TEMP_DIR)" && ! grep -q '"catalog_digest":' codex-project/.autogo/manifests/codex.json
+	cd "$(TEMP_DIR)" && test "$$(find codex-project/.agents/skills -type f -name SKILL.md | wc -l | tr -d ' ')" = 24
+	cd "$(TEMP_DIR)" && test "$$(find claude-project/.claude/skills -type f -name SKILL.md | wc -l | tr -d ' ')" = 24
+	cd "$(TEMP_DIR)" && test "$$(find codex-project/.agents -type f | wc -l | tr -d ' ')" = 28
+	cd "$(TEMP_DIR)" && test "$$(find claude-project/.claude -type f | wc -l | tr -d ' ')" = 28
+	cd "$(TEMP_DIR)" && test "$$(find codex-project/.agents -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')" = 1 && test -d codex-project/.agents/skills
+	cd "$(TEMP_DIR)" && test "$$(find claude-project/.claude -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')" = 1 && test -d claude-project/.claude/skills
+	cd "$(TEMP_DIR)" && test ! -e codex-project/.agents/internal && test ! -e claude-project/.claude/internal
+	cd "$(TEMP_DIR)" && test -f codex-project/.autogo/README.md && test -f codex-project/.autogo/INDEX.md
+	cd "$(TEMP_DIR)" && test -f claude-project/.autogo/README.md && test -f claude-project/.autogo/INDEX.md
+	cd "$(TEMP_DIR)" && test ! -e codex-project/.autogo/templates/project/PROGRESS.md && test ! -e codex-project/.autogo/templates/project/WORKGRAPH.yaml && test ! -e codex-project/.autogo/templates/workspace && test ! -e codex-project/.autogo/workflows
+	cd "$(TEMP_DIR)" && test ! -e claude-project/.autogo/templates/project/PROGRESS.md && test ! -e claude-project/.autogo/templates/project/WORKGRAPH.yaml && test ! -e claude-project/.autogo/templates/workspace && test ! -e claude-project/.autogo/workflows
+	cd "$(TEMP_DIR)" && test ! -e codex-project/.autogo/backups && test ! -e claude-project/.autogo/backups
+	cd "$(TEMP_DIR)" && test "$$(find codex-project/.agents -type f -name '*.py' | wc -l | tr -d ' ')" = 4 && test "$$(find claude-project/.claude -type f -name '*.py' | wc -l | tr -d ' ')" = 4
+	cd "$(TEMP_DIR)" && test -x codex-project/.agents/skills/autogo-rally/scripts/rally.py && test -x claude-project/.claude/skills/autogo-rally/scripts/rally.py
+	cd "$(TEMP_DIR)" && if command -v python3 >/dev/null 2>&1; then codex_output="$$(python3 codex-project/.agents/skills/autogo-rally/scripts/rally.py --category engineering --prefix 'RALLY: ')"; claude_output="$$(python3 claude-project/.claude/skills/autogo-rally/scripts/rally.py --category calm --prefix 'RALLY: ')"; case "$$codex_output" in 'RALLY: '*) ;; *) exit 1 ;; esac; case "$$claude_output" in 'RALLY: '*) ;; *) exit 1 ;; esac; fi
 	cd "$(TEMP_DIR)" && test ! -e codex-project/.agents/VERSION && test ! -e claude-project/.claude/VERSION
-	cd "$(TEMP_DIR)" && grep -q 'Objective → Plan → Spec' codex-project/AGENTS.md && grep -q 'Objective → Plan → Spec' claude-project/CLAUDE.md
-	cd "$(TEMP_DIR)" && grep -q 'managed_specs:' codex-project/.agents/templates/documents/plan.md.tmpl && grep -q 'managed_specs:' claude-project/.claude/templates/documents/plan.md.tmpl
-	cd "$(TEMP_DIR)" && grep -q 'parent_plan:' codex-project/.agents/templates/documents/spec.md.tmpl && grep -q 'parent_plan:' claude-project/.claude/templates/documents/spec.md.tmpl
-	cd "$(TEMP_DIR)" && grep -q '才勾选对应 Plan Item/Spec AC' codex-project/.agents/skills/autogo-tdd/SKILL.md && grep -q '才勾选对应 Plan Item/Spec AC' claude-project/.claude/skills/autogo-tdd/SKILL.md
-	cd "$(TEMP_DIR)" && grep -q '将依赖已满足的 queued Spec 转为 ready' codex-project/.agents/skills/autogo-change-close/SKILL.md && grep -q '将依赖已满足的 queued Spec 转为 ready' claude-project/.claude/skills/autogo-change-close/SKILL.md
-	cd "$(TEMP_DIR)" && for dir in codex-project/.agents/skills/*; do name="$${dir##*/}"; case "$$name" in autogo-*) ;; *) exit 1 ;; esac; grep -q "^name: $$name$$" "$$dir/SKILL.md"; grep -q "$$name" codex-project/AGENTS.md; done
-	cd "$(TEMP_DIR)" && for dir in claude-project/.claude/skills/*; do name="$${dir##*/}"; case "$$name" in autogo-*) ;; *) exit 1 ;; esac; grep -q "^name: $$name$$" "$$dir/SKILL.md"; grep -q "$$name" claude-project/CLAUDE.md; done
-	cd "$(TEMP_DIR)" && test -f codex-project/.agents/templates/component/AGENTS.md.tmpl
-	cd "$(TEMP_DIR)" && test -f claude-project/.claude/templates/component/CLAUDE.md.tmpl
+	cd "$(TEMP_DIR)" && grep -q 'Fast = 明确 AND 局部 AND 可逆 AND 可验' codex-project/AGENTS.md && grep -q 'Fast = 明确 AND 局部 AND 可逆 AND 可验' claude-project/CLAUDE.md
+	cd "$(TEMP_DIR)" && grep -q 'Observe → Understand → Decide → Act → Verify → Reconcile → Close' codex-project/AGENTS.md && grep -q 'Observe → Understand → Decide → Act → Verify → Reconcile → Close' claude-project/CLAUDE.md
+	cd "$(TEMP_DIR)" && grep -q 'autogo-plan-write<br/>至少一份正式 Plan' codex-project/AGENTS.md && grep -q 'autogo-deploy<br/>预检 / Human Gate / 部署后验证' claude-project/CLAUDE.md
+	cd "$(TEMP_DIR)" && grep -q '不创建 Objective、正式 Plan 或正式 Review' codex-project/AGENTS.md && grep -q '第一条 Phase Item 执行前通过 Plan Review' claude-project/CLAUDE.md
+	cd "$(TEMP_DIR)" && grep -q '实现和定向验证后的 Change Review' codex-project/AGENTS.md && grep -q '普通失败不自动回滚' claude-project/CLAUDE.md
+	cd "$(TEMP_DIR)" && grep -q '`Waiting` 时 Objective 保持 `正在处理`' codex-project/AGENTS.md && grep -q '`Cancelled` 时先在 Journal 记录取消' claude-project/CLAUDE.md
+	cd "$(TEMP_DIR)" && ! grep -R -E -q '(^|[^[:alnum:]_])R[0-3]([^[:alnum:]_]|$$)' codex-project/AGENTS.md codex-project/.agents/skills claude-project/CLAUDE.md claude-project/.claude/skills
+	cd "$(TEMP_DIR)" && grep -q '^## Phase 1：' codex-project/.autogo/templates/documents/plan.md && grep -q '^- \[ \] 1.1 ' claude-project/.autogo/templates/documents/plan.md
+	cd "$(TEMP_DIR)" && ! grep -E -q 'PLAN-ITEM|Evidence|恢复点|Checkpoint|Done When|失败处理|逐项回滚' codex-project/.autogo/templates/documents/plan.md && ! grep -E -q 'PLAN-ITEM|Evidence|恢复点|Checkpoint|Done When|失败处理|逐项回滚' claude-project/.autogo/templates/documents/plan.md
+	cd "$(TEMP_DIR)" && grep -q '^父 Plan：' codex-project/.autogo/templates/documents/spec.md && grep -q '^父 Plan：' claude-project/.autogo/templates/documents/spec.md
+	cd "$(TEMP_DIR)" && test -z "$$(find codex-project/.autogo/templates claude-project/.autogo/templates -type f -name '*.tmpl' -print -quit)"
+	cd "$(TEMP_DIR)" && ! grep -R -E -q '\{\{[^{}]+\}\}' codex-project/.autogo/templates claude-project/.autogo/templates
+	cd "$(TEMP_DIR)" && ! grep -R -l '^---$$' codex-project/.autogo/templates claude-project/.autogo/templates
+	cd "$(TEMP_DIR)" && grep -q '才勾选对应 Phase Item' codex-project/.agents/skills/autogo-tdd/SKILL.md && grep -q '才勾选对应 Phase Item' claude-project/.claude/skills/autogo-tdd/SKILL.md
+	cd "$(TEMP_DIR)" && grep -q '勾选为 `\[x\]`' codex-project/.agents/skills/autogo-change-close/SKILL.md && grep -q '勾选为 `\[x\]`' claude-project/.claude/skills/autogo-change-close/SKILL.md
+	cd "$(TEMP_DIR)" && grep -q 'Fast 也不调用本 Skill' codex-project/.agents/skills/autogo-change-intake/SKILL.md && grep -q '至少一份正式 Plan' claude-project/.claude/skills/autogo-change-intake/SKILL.md
+	cd "$(TEMP_DIR)" && grep -q '不能把正式 Plan 视为可选' codex-project/.agents/skills/autogo-plan-write/SKILL.md && grep -q '才允许执行第一条 Item' claude-project/.claude/skills/autogo-plan-review/SKILL.md
+	cd "$(TEMP_DIR)" && grep -q '不因普通失败自动回滚' codex-project/.agents/skills/autogo-change-review/SKILL.md && grep -q '存在下一 Plan 时立即继续' claude-project/.claude/skills/autogo-work-continue/SKILL.md
+	cd "$(TEMP_DIR)" && for dir in codex-project/.agents/skills/*; do name="$${dir##*/}"; case "$$name" in autogo-*) ;; *) exit 1 ;; esac; grep -q "^name: $$name$$" "$$dir/SKILL.md"; done
+	cd "$(TEMP_DIR)" && for dir in claude-project/.claude/skills/*; do name="$${dir##*/}"; case "$$name" in autogo-*) ;; *) exit 1 ;; esac; grep -q "^name: $$name$$" "$$dir/SKILL.md"; done
+	cd "$(TEMP_DIR)" && test -f codex-project/.autogo/templates/component/component-agent-contract.md
+	cd "$(TEMP_DIR)" && test -f claude-project/.autogo/templates/component/component-agent-contract.md
 	cd "$(TEMP_DIR)" && test ! -e codex-project/.agents/workflows/SKILL-GRAPH.md
 	cd "$(TEMP_DIR)" && test ! -e claude-project/.claude/workflows/SKILL-GRAPH.md
 	cd "$(TEMP_DIR)" && ! grep -R -q '^metadata:' codex-project/.agents/skills claude-project/.claude/skills
@@ -125,14 +153,21 @@ acceptance: prepare-temp
 	cd "$(TEMP_DIR)" && ! grep -R -F -q '.agents/' claude-project/.claude
 	cd "$(TEMP_DIR)" && ! grep -R -F -q '.claude/' codex-project/.agents
 	cd "$(TEMP_DIR)" && printf '%s\n' '# Project-owned Specs rules' > codex-project/docs/specs/README.md
+	cd "$(TEMP_DIR)" && printf '%s\n' '' 'project-owned state' >> codex-project/PROGRESS.md && chmod 0600 codex-project/PROGRESS.md
 	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i codex-project
+	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i --force codex-project
 	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i --agent claude-code claude-project
 	cd "$(TEMP_DIR)" && grep -qx '# Project-owned Specs rules' codex-project/docs/specs/README.md
-	cd "$(TEMP_DIR)" && if command -v python3 >/dev/null 2>&1; then python3 codex-project/.agents/internal/validate_harness.py --root codex-project --strict; fi
-	cd "$(TEMP_DIR)" && if command -v python3 >/dev/null 2>&1; then python3 claude-project/.claude/internal/validate_harness.py --root claude-project --strict; fi
+	cd "$(TEMP_DIR)" && grep -qx 'project-owned state' codex-project/PROGRESS.md && mode="$$(stat -c '%a' codex-project/PROGRESS.md 2>/dev/null || stat -f '%Lp' codex-project/PROGRESS.md)" && test "$$mode" = 600
+	cd "$(TEMP_DIR)" && if command -v python3 >/dev/null 2>&1; then python3 codex-project/.agents/skills/autogo-harness-validate/scripts/validate_harness.py --root codex-project --strict; fi
+	cd "$(TEMP_DIR)" && if command -v python3 >/dev/null 2>&1; then python3 claude-project/.claude/skills/autogo-harness-validate/scripts/validate_harness.py --root claude-project --strict; fi
 	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i coexist-project
+	cd "$(TEMP_DIR)" && printf '%s\n' '' 'shared state' >> coexist-project/PROGRESS.md
 	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i --agent claude-code coexist-project
 	cd "$(TEMP_DIR)" && test -f coexist-project/.autogo/manifests/codex.json && test -f coexist-project/.autogo/manifests/claude-code.json
+	cd "$(TEMP_DIR)" && test "$$(find coexist-project/.agents -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')" = 1 && test "$$(find coexist-project/.claude -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')" = 1
+	cd "$(TEMP_DIR)" && test ! -e coexist-project/.autogo/backups
+	cd "$(TEMP_DIR)" && grep -qx 'shared state' coexist-project/PROGRESS.md
 	cd "$(TEMP_DIR)" && test "$$(grep -c 'AGENT-HARNESS:BEGIN DOCS-README' coexist-project/docs/README.md)" = 1
 	cd "$(TEMP_DIR)" && test ! -e dry-run-project
 	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i --dry-run dry-run-project
@@ -141,12 +176,6 @@ acceptance: prepare-temp
 	cd "$(TEMP_DIR)" && ! env $(ACCEPTANCE_PATH) autogo -i --lang en-US invalid-project
 	cd "$(TEMP_DIR)" && env PATH="$(ACCEPTANCE_BIN):$$PATH" autogo -i --resource-root "$(PACK_SOURCE)" --dry-run dry-run-project
 	cd "$(TEMP_DIR)" && ! env $(ACCEPTANCE_PATH) autogo -i --agent cursor invalid-project
-
-manifest-check:
-	if command -v shasum >/dev/null 2>&1; then LC_ALL=C shasum -a 256 -c FILE-MANIFEST.sha256; else LC_ALL=C sha256sum -c FILE-MANIFEST.sha256; fi
-
-verify: format-check test race vet cross-build acceptance manifest-check
-	git diff --check
 
 clean-build:
 	rm -rf "$(BUILD_DIR)" "$(DIST_DIR)"

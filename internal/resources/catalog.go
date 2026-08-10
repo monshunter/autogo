@@ -1,8 +1,6 @@
 package resources
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -36,7 +34,6 @@ const (
 type Catalog struct {
 	PackName string
 	Locale   string
-	Digest   string
 	files    []Asset
 	blocks   []Block
 	seeds    []Seed
@@ -63,14 +60,13 @@ type packManifest struct {
 }
 
 type resourceEntry struct {
-	ID      string            `json:"id"`
-	Kind    string            `json:"kind"`
-	Scope   string            `json:"scope"`
-	Source  string            `json:"source"`
-	Target  string            `json:"target"`
-	Mode    string            `json:"mode,omitempty"`
-	Name    string            `json:"name,omitempty"`
-	Digests map[string]string `json:"digests"`
+	ID     string `json:"id"`
+	Kind   string `json:"kind"`
+	Scope  string `json:"scope"`
+	Source string `json:"source"`
+	Target string `json:"target"`
+	Mode   string `json:"mode,omitempty"`
+	Name   string `json:"name,omitempty"`
 }
 
 func Load(root, requestedLocale string) (Catalog, error) {
@@ -101,12 +97,11 @@ func Load(root, requestedLocale string) (Catalog, error) {
 	catalog := Catalog{
 		PackName: manifest.Name,
 		Locale:   locale,
-		Digest:   digest(manifestData),
 	}
 	seenIDs := make(map[string]struct{}, len(manifest.Resources))
 	seenTargets := make(map[string]struct{}, len(manifest.Resources))
 	for _, entry := range manifest.Resources {
-		if err := validateEntry(entry, manifest.SupportedLocales, seenIDs, seenTargets); err != nil {
+		if err := validateEntry(entry, seenIDs, seenTargets); err != nil {
 			return Catalog{}, fmt.Errorf("invalid resource %q: %w", entry.ID, err)
 		}
 		content, err := readEntry(canonicalRoot, locale, entry)
@@ -226,7 +221,7 @@ func validateManifest(manifest packManifest) error {
 	return nil
 }
 
-func validateEntry(entry resourceEntry, supportedLocales []string, seenIDs, seenTargets map[string]struct{}) error {
+func validateEntry(entry resourceEntry, seenIDs, seenTargets map[string]struct{}) error {
 	if strings.TrimSpace(entry.ID) == "" {
 		return errors.New("id is empty")
 	}
@@ -249,26 +244,14 @@ func validateEntry(entry resourceEntry, supportedLocales []string, seenIDs, seen
 	if unresolved := strings.ReplaceAll(entry.Target, "{{INSTRUCTIONS_FILE}}", "INSTRUCTIONS.md"); strings.Contains(unresolved, "{{") || strings.Contains(unresolved, "}}") {
 		return fmt.Errorf("target contains unsupported render token: %s", entry.Target)
 	}
-	expectedDigests := []string{"common"}
-	if entry.Scope == "locale" {
-		expectedDigests = supportedLocales
-	}
-	if len(entry.Digests) != len(expectedDigests) {
-		return fmt.Errorf("digests has %d entries, want %d", len(entry.Digests), len(expectedDigests))
-	}
-	for _, key := range expectedDigests {
-		if !validSHA256(entry.Digests[key]) {
-			return fmt.Errorf("digest %q is missing or invalid", key)
-		}
-	}
 	key := entry.Target
 	switch entry.Kind {
 	case "file", "seed":
 		if entry.Name != "" {
 			return fmt.Errorf("%s name must be empty", entry.Kind)
 		}
-		if entry.Kind == "seed" && !strings.HasPrefix(entry.Target, "docs/") {
-			return errors.New("seed target must be below docs/")
+		if entry.Kind == "seed" && entry.Target != "PROGRESS.md" && !strings.HasPrefix(entry.Target, "docs/") {
+			return errors.New("seed target must be PROGRESS.md or below docs/")
 		}
 		if entry.Mode != "0644" && (entry.Kind != "file" || entry.Mode != "0755") {
 			return fmt.Errorf("unsupported file mode %q", entry.Mode)
@@ -311,14 +294,6 @@ func readEntry(root, locale string, entry resourceEntry) ([]byte, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("read resource %s at %s: %w", entry.ID, path, err)
-	}
-	digestKey := "common"
-	if entry.Scope == "locale" {
-		digestKey = locale
-	}
-	want := entry.Digests[digestKey]
-	if got := digest(data); got != want {
-		return nil, fmt.Errorf("resource %s checksum mismatch: got %s, want %s", entry.ID, got, want)
 	}
 	return data, nil
 }
@@ -373,19 +348,6 @@ func CanonicalLocale(value string) (string, error) {
 	default:
 		return "", fmt.Errorf("invalid Harness language %q (use zh-CN; en-US will be added after the MVP)", value)
 	}
-}
-
-func digest(data []byte) string {
-	sum := sha256.Sum256(data)
-	return hex.EncodeToString(sum[:])
-}
-
-func validSHA256(value string) bool {
-	if len(value) != 64 {
-		return false
-	}
-	_, err := hex.DecodeString(value)
-	return err == nil
 }
 
 func decodeStrictJSON(data []byte, target any) error {

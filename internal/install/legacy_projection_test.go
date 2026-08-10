@@ -62,7 +62,7 @@ func TestLegacyProjectionMigratesOneSelectedAgentAtATime(t *testing.T) {
 	}
 	assertRegularFile(t, oldManifestPath)
 
-	claudeReport, err := Install(Options{Target: root, Agent: "claude-code", AutogoVersion: integrationVersion})
+	_, err = Install(Options{Target: root, Agent: "claude-code", AutogoVersion: integrationVersion})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,19 +77,7 @@ func TestLegacyProjectionMigratesOneSelectedAgentAtATime(t *testing.T) {
 	if strings.Contains(claudeInstructions, "CLAUDE-BRIDGE") || !strings.Contains(claudeInstructions, marker("ROOT-CONTRACT", true, markerPrefix)) {
 		t.Fatalf("Claude bridge was not migrated to root contract: %q", claudeInstructions)
 	}
-	claudeBackup, ok := findPathWithSuffix(claudeReport.Backups, "/claude-code/CLAUDE.md")
-	if !ok {
-		t.Fatalf("original Claude file backup missing: %#v", claudeReport.Backups)
-	}
-	if got := string(readTestFile(t, filepath.Join(root, filepath.FromSlash(claudeBackup)))); got != originalClaude {
-		t.Fatalf("Claude migration backup contains intermediate state: %q", got)
-	}
-	for _, alias := range []string{"continue", "evo"} {
-		suffix := "/claude-code/.claude/skills/" + alias + "/SKILL.md"
-		if _, ok := findPathWithSuffix(claudeReport.Backups, suffix); !ok {
-			t.Errorf("obsolete %s alias backup missing: %#v", alias, claudeReport.Backups)
-		}
-	}
+	assertNotExists(t, filepath.Join(root, ".autogo", "backups"))
 	if _, err := os.Stat(oldManifestPath); !os.IsNotExist(err) {
 		t.Fatalf("legacy manifest should be removed after both agents migrate, stat error=%v", err)
 	}

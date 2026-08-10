@@ -1,18 +1,13 @@
 ---
 name: autogo-harness-evolve
-description: "基于重复证据提出并验证受控 Harness Evolution Proposal；在用户显式调用 autogo-harness-evolve 或流程缺陷反复出现时使用。"
+description: "基于重复证据提出受控 Harness Evolution Proposal，并在授权后验证和应用；在用户显式调用、流程缺陷反复出现、一次高严重度事故，或规则冲突、Skill 重叠和确定性自动化机会出现时使用。"
 ---
 # autogo-harness-evolve
 ## 目标
 根据重复失败和复盘证据，以 Proposal、复杂度预算、回归和回滚受控演进 Harness；默认不直接修改治理。
-## 触发条件
-- 用户显式调用 autogo-harness-evolve
-- 同类问题重复出现或一次高严重度事故暴露 Harness 缺陷
-- 规则冲突、Skill 重叠或可被确定性自动化替代
-
 ## 输入与发现
 - Session Review、Bug Report、历史 Evidence
-- 现有项目指令、Skills、模板和内部辅助
+- 现有项目指令、Skills、模板和 Skill 内包资源
 - 自我保护内核与用户目标
 
 ## 输出与持久制品
@@ -21,7 +16,7 @@ description: "基于重复证据提出并验证受控 Harness Evolution Proposal
 - 批准后应用结果与历史场景回放
 
 ## 副作用与 Human Gate
-Proposal 默认只写 docs；Apply 可修改 Harness 文件，但治理核心必须用户批准。
+未获得项目写入授权时，只在对话中报告 Observation 或 Proposal，不写文件。获得对应 docs 写入授权后才持久化 Proposal；Apply 可修改 Harness 文件，但治理核心必须用户批准。
 
 ## 执行步骤
 1. 聚合重复证据并区分偶发问题和系统缺陷
@@ -29,7 +24,7 @@ Proposal 默认只写 docs；Apply 可修改 Harness 文件，但治理核心必
 3. 形成最小 Proposal，列出新增/删除规则和用户介入变化
 4. 保护真实性、风险、Human Gate、Evidence、不可逆规则和演进审批本身
 5. 根治理、风险模型、个人全局 Harness 变化请求用户批准
-6. 批准后小步应用并运行历史场景回放或 `{{AGENT_DIR}}/internal/validate_harness.py`
+6. 批准后小步应用并运行历史场景回放或调用 `autogo-harness-validate`
 7. 失败回滚并记录，成功后 Promote
 
 ## 验证与完成

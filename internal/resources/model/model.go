@@ -9,8 +9,9 @@ const (
 	ModeExecutable fs.FileMode = 0o755
 )
 
-// Asset is a complete file installed below the selected agent directory.
-// Path is a slash-separated logical path relative to that directory.
+// Asset is a complete Harness file. Skill paths are installed below the
+// selected agent's native skills directory; every other path is installed
+// below the project-local .autogo directory.
 type Asset struct {
 	ID      string
 	Path    string

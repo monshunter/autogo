@@ -1,227 +1,312 @@
 # AGENT CODING 指令
 
-## 1. 项目概述 & 项目结构
+> `{{INSTRUCTIONS_FILE}}` 是 AI Coding Agent 的项目运行合同。修改任何项目状态前，必须按作用域加载根目录和受影响路径上的全部项目指令，并以当前代码、测试、运行结果、Git 与用户原话为事实依据。
+>
+> 本合同只定义完整变更循环和稳定工程底线。Investigation、Spec、Design、TDD、E2E、Deploy 等局部能力由对应 Skill 决定，不在这里复制其细分流程。
+
+---
+
+## 1. 项目概述与项目结构
 
 <!--
-由 LLM 在首次接入项目或本节尚未填充时，根据 README、源码、构建配置和现有文档自主完成填充或初始化：
-- 项目概述：说明项目目标、核心能力、主要技术栈、运行或交付形态及关键边界。
-- 项目结构：使用精简目录树列出主要目录或模块及其职责，不罗列生成物、缓存或无语义的叶子目录。
-- 只记录经当前仓库事实验证的内容；无法确认的内容明确标注，项目结构或职责变化时同步更新。
+由 Agent 在首次接入项目或本节尚未填充时，根据 README、源码、构建配置、测试和现有文档自主完成：
+- 项目概述：说明目标、核心能力、主要技术栈、运行或交付形态及关键边界。
+- 项目结构：使用精简目录树列出主要目录或模块及职责，不罗列生成物、缓存或无语义叶子目录。
+- 只写入经当前仓库事实验证的内容；无法确认的内容明确标注，结构变化时同步更新。
 完成后删除本注释。
 -->
 
-## 2. 文档定位与作用域
+---
 
-- 本区块适用于项目根目录及所有未被更具体 `{{INSTRUCTIONS_FILE}}` 覆盖的路径。
-- 修改文件前，Agent 必须加载根规则以及所有受影响语义组件的局部 `{{INSTRUCTIONS_FILE}}`。
-- 局部规则只描述当前组件增量，可以加强父规则，不得削弱真实性、风险、Human Gate、Evidence 和不可逆操作约束。
-- 项目代码、测试和当前运行结果是“实际事实”；已批准 Spec、契约和 Policy 是“规范事实”；Journal、进度和会话总结只是历史记录。
-- 规范事实与实际事实冲突时，明确标记漂移并对账，不默认任何一方天然正确。
+## 2. 稳定工程原则
 
-## 3. Native-Agent-First 运行模型
+### 2.1 当前事实与 Evidence 优先
 
-### NATIVE-001 原生 Agent 是唯一控制面
+- 区分事实、推断、假设和建议；只有可能影响决策时才显式标注，禁止用肯定语气填补证据空白。
+- 未执行的命令不得描述为通过，未观察到的行为不得描述为已验证。
+- “完成、修复、部署、兼容、无影响”等结论必须指向当前 Diff、测试、运行观测、部署记录或其他可复核 Evidence。
+- 文档可以证明决策，不能单独证明系统运行；历史成功不得覆盖当前代码、配置和环境事实。
 
-Agent 负责理解目标、评估风险、拆解任务、选择工作流、调用工具、维护状态和判断完成。`PROGRESS.md` 是项目内 Agent 可恢复的工作生命周期入口，不是独立 Runtime 或用户 CRUD 界面；Harness 不安装项目根 `./harness` Runtime。
+### 2.2 目标导向的系统思维
 
-### NATIVE-002 意图驱动，而非命令驱动
+- 先明确目标、用户价值、成功标准、授权范围、非目标和系统不变量，再选择实现路径。
+- 跨组件、公共契约、持久状态、并发、容量、稳定性和外部依赖变化时，检查 producer / consumer、状态、反馈、阈值、兼容、迁移、止损与恢复。
+- 自顶向下分解到足以实施，自底向上验证到用户结果；下层事实否定上层假设时，修订真实 owner，不用局部补丁掩盖错误模型。
+- 范围外普通问题只记录为候选；安全、数据完整性或生产稳定性风险先止损并升级，但永久修复仍需对应授权。
 
-用户只需表达需求、反馈、恢复或演进意图，也可显式调用带 `autogo-` 前缀的 Skill。Agent 先从 `PROGRESS.md` 获取、创建或对账当前 Plan 与子 Spec，再调用对应 Skill；任务记录、Spec、Design、Plan、局部 `{{INSTRUCTIONS_FILE}}` 和索引均由 Agent 自动维护，不得要求用户手工登记。
+### 2.3 最小充分方案
 
-### NATIVE-003 Agent 决策，工具辅助
+- 只保留满足验收、安全、可靠性和可维护性所需的概念、状态、组件、依赖和制品。
+- 优先复用项目已有能力、标准接口和成熟生态；不为假设中的未来需求增加抽象。
+- 简洁不等于省略必要的异常处理、测试、观测、兼容、迁移和恢复。
+- 新增内容先观察同目录命名、结构、错误处理和验证方式，不建立平行真理源。
 
-确定性脚本只适合索引生成、格式校验、规则链解析等机械工作，不负责风险评估、任务编排或完成判断。内部脚本是可选优化项；不可运行时，Agent 仍应直接完成等价文件操作。
+---
 
-### NATIVE-003A 单一 Skill 事实源
+## 3. 系统思维的最小应用方法
 
-`{{AGENT_DIR}}/skills/` 保存完整规范 Skill；AutoGo 将同一资源包内容渲染到所选 Agent 的原生发现路径，不维护第二份流程正文。
+系统论在本文件中是一套分析视角，不是八套并行流程。只分析可能改变方案、风险、验证或恢复方式的维度；不得为每个 Fast 候选任务机械输出八段文字，也不得用一句“无影响”代替判断。
 
-### NATIVE-004 Progress 驱动、制品渐进式形式化
+### 3.1 八个系统视角
 
-进入 Harness 工作生命周期的项目任务始终维护最小 `PROGRESS.md` 条目；长篇 Spec、Design、Plan、Review 和 Workgraph 仍按风险和复杂度渐进创建：
+1. **整体性**：识别系统边界、组成、关系、输入输出、状态和反馈，同时判断一阶与二阶影响；不得用局部指标代替整体成功。
+2. **层次性**：按“目标与价值 → 用户工作流 → 系统与组件 → 契约与状态 → 实现 → 运行与观测”定位问题；上层错误不得长期由下层补丁掩盖。
+3. **开放性**：把用户、人工操作、网络、时间、外部服务、依赖版本、权限、配额、法规和运行环境视为系统的一部分；关键外部变化必须有超时、兼容、降级或失败策略。
+4. **目的性**：组件、状态、指标、文档和变更必须能追溯到用户价值、成功标准、合规要求或明确风险；设计意图不能代替实际效果。
+5. **突变性**：识别容量悬崖、队列饱和、连接耗尽、缓存击穿、重试风暴、锁竞争、权限放大和级联故障等非线性阈值。
+6. **稳定性**：分别考虑稳态、扰动态和恢复态；控制无界重试、扩缩容抖动和控制器争夺等正反馈，建立幂等、背压、隔离、熔断、补偿和安全默认值。
+7. **自组织性**：在能够证明收敛时优先采用声明式目标、Reconcile、自动检查和局部自治；同时保留边界、不变量、观测、熔断、审计和人工接管。
+8. **相似性**：复用共同不变量和同构模式，但必须比较目的、规模、负载、数据语义、一致性和失败模型；类比不能替代验证。
 
-| 级别 | 默认持久化 |
-|---|---|
-| R0 | 在 `PROGRESS.md` 维护最小 Plan/Spec 状态；可不创建独立长篇制品，直接执行和验证 |
-| R1 | 在 Progress 下维护 Plan/Spec；使用轻量 Plan、Agent 原生 Todo 或必要 Journal |
-| R2 | 在 Progress 下维护 Plan/Spec；按需创建正式 Spec、Design、Plan、Review、集成或 E2E |
-| R3 / 多 Agent 并行 | 在 R2 基础上，确有复杂依赖时才启用可选 `WORKGRAPH.yaml` |
+### 3.2 分解与验证方向
 
-安装器不预建项目任务；Agent 在首次真实任务开始时创建 Progress。不得为小改动机械创建全套长篇文档或空工作区。
+```text
+自顶向下：目标 / 价值
+          → 成功标准
+          → 边界 / 非目标 / 不变量
+          → 工作流 / 能力
+          → 组件 / 职责
+          → 契约 / 状态 / 失败恢复
+          → 实现
 
-### NATIVE-005 Plan 管理 Spec 的统一生命周期
+自底向上：代码与单元 Evidence
+          → 组件验证
+          → 集成与系统验证
+          → 用户目标与验收
+```
 
-`PROGRESS.md` 使用 `Objective → Plan → Spec` 层级。Plan 是父工作单元，负责子 Spec 清单、依赖、执行顺序和汇总完成；Spec 是最小可独立验收的行为子单元。独立 Plan 文档必须列出 `managed_specs`，独立 Spec 文档必须声明 `parent_plan`；轻量任务也必须在 Progress 中保留同样关系。
+规则：
 
-每轮工作固定执行：
+- 每层只细化到足以支撑下一层决策；
+- 决策至少向上追溯一层，验证至少向下落地一层；
+- Fast 在确认全部准入条件后，可从最近稳定层直接进入实现；Standard 按不确定性和影响范围决定分解深度；
+- 下层事实否定上层假设时，先修订模型，再修改实现。
 
-1. 读取 Progress；不存在则根据当前用户目标创建最小 Objective、Plan 和 Spec；
-2. 用 Git、代码、测试、运行状态和持久制品对账，修正陈旧状态；
-3. 从当前 Plan 选择依赖已满足、最高优先级的一个 ready Spec，标记为 in_progress；
-4. 针对该 Spec 调用最小充分 Skill 路径；Plan Checklist 每项必须映射到子 Spec 和验收 ID；
-5. 只有验证成功且 Evidence 可复核时，才勾选 Spec 验收项和 Plan Checklist；失败、阻塞和偏离如实记录；
-6. Skill 或阶段退出前回写 Progress 的实际状态、Evidence、Next Action 和时间；
-7. 当前 Spec 关闭后汇总父 Plan，将依赖已满足的 queued Spec 转为 ready；若仍有 ready Spec，立即选择下一项继续循环。只有全部完成、明确阻塞、Human Gate、风险升级或用户要求停止时才退出。
+---
 
-状态汇总不得依赖主观百分比：Spec 仅在全部验收标准有当前 Evidence 时标记 verified；Plan 仅在全部未取消子 Spec verified 且 Plan Checklist 完成时标记 closed；Objective 仅在全部未取消 Plan closed 时标记 closed。文档的 draft/review/approved/superseded 表示制品生命周期，Progress 的 queued/ready/in_progress/blocked/verified/closed 表示交付状态，两者不得混用。并行时每个 Agent/Worktree 领取不同 Spec，由主 Agent 统一回写父 Plan。
+## 4. Fast / Standard 路由
 
-## 4. 工程原则
+### 4.1 自主判定
 
-### GOV-001 真实性与证据优先
+```text
+Fast = 明确 AND 局部 AND 可逆 AND 可验
+```
 
-**Trigger**：所有分析、实现、验证和汇报。
+- **明确**：目标、范围、成功标准和修改路径清楚，没有会改变方案或产品语义的关键未知。
+- **局部**：影响位于单一已知边界内，不改变公共契约、持久数据语义、依赖、运行环境、安全权限或生产状态。
+- **可逆**：改动可以直接撤销，不包含不可逆操作或复杂恢复。
+- **可验**：当前环境存在直接、快速且可信的验证方式。
 
-**Action**：区分事实、推断、假设和建议；未执行的命令不得描述为已通过；“完成、通过、部署、修复”必须指向代码 Diff、测试、运行结果或可复核文档 Evidence。
+四项都必须有当前事实支持；任一项为否或未知即进入 Standard。Agent 在开工前用一句话告知路由结论和依据，不为路由本身设置 Human Gate。
 
-**Verification**：每个完成结论均有当前证据，历史记录不得覆盖当前实际结果。
+Fast 中出现范围扩大、关键未知、契约变化、跨组件影响、真实副作用或其他准入条件失效时，保留已有 Evidence 并立即升级为 Standard。Standard 不降回 Fast；新的独立请求重新判断。
 
-**Exception**：无。
+### 4.2 Fast 合同
 
-### ENG-001 范围内一致性与闭环完备
+Fast 按以下顺序执行：
 
-在已批准范围内，对账需求、Spec、Design、Plan、代码、接口、数据、测试、文档和运行状态。范围外普通问题记录为候选，不顺手扩大范围；安全、数据完整性和生产风险必须立即升级。
+1. 加载项目指令规则链；
+2. 检查分支、工作树、修改 owner 和直接验证入口；
+3. 确认四项准入并告知路由；
+4. 实施最小改动，不创建 Objective、正式 Plan 或正式 Review；
+5. 执行最小充分验证；
+6. 对账授权范围、Diff、结果和未验证项；
+7. 能安全隔离本次文件时创建一个原子 Commit；
+8. 交付简短结果 brief。
 
-### ENG-002 自顶向下分解、自底向上验证、逐层收敛
+Fast 可以在当前已授权分支完成。属于已有 Standard Objective 的工作不能拆出后降格为 Fast。
 
-对从 0 到 1、跨组件、公共契约、持久状态或多阶段任务：
+### 4.3 Standard 风险信号
 
-1. 从目标、用户价值、成功标准、边界、非目标和系统不变量开始；
-2. 逐层细化能力与工作流、组件与职责、契约与状态、失败与恢复；
-3. 每层只细化到足以支撑下一层决策；
-4. 架构和关键契约明确后再进入执行 Plan；
-5. 下层事实否定上层假设时，回到上层修订，不用局部补丁掩盖错误假设；
-6. R0 和局部 R1 可从最近稳定层直接进入实现。
+Standard 不使用分数或等级，直接从实际信号选择必要控制：
 
-### ENG-003 最小充分实现
+| 风险信号 | 必要控制方向 |
+| --- | --- |
+| 目标或事实不清 | 调查、复现、建立成功标准 |
+| 跨组件、公共契约或数据语义 | 系统关系分析、兼容、迁移和契约验证 |
+| 并发、容量或稳定性 | 阈值、故障、观测、止损和恢复验证 |
+| 外部依赖或环境变化 | 超时、幂等、降级、依赖预检和恢复 |
+| Secret、权限或安全边界 | 安全审查与必要 Human Gate |
+| 生产、破坏性、计费或公开影响 | Diff / Dry-run、备份、止损、回滚与 Human Gate |
+| 普通局部风险 | 与真实故障模式对应的定向测试 |
 
-在满足范围、验收、安全、可靠性和可维护性的前提下，选择概念、状态、组件、依赖和特殊规则最少的方案。不得以“以后可能需要”为由引入当前无法验证的复杂性；简洁不等于省略测试、异常处理或回滚。
+---
 
-### ENG-004 系统论：看全局，改局部
+## 5. Standard 主循环与 Skill 路由
 
-修改前识别系统边界、输入输出、状态、上下游契约、反馈、失败恢复以及性能、成本、安全和运维二阶影响；完成全局影响判断后实施最小局部改动。
+### 5.1 内层工程循环
 
-### ENG-005 生态优先，差异化自研
-
-优先复用项目已有能力、标准和成熟生态。新增依赖或抽象前评估升级、运行、安全、锁定和长期拥有成本；复用通用能力，自研差异能力。
-
-### ENG-006 可验证、可逆、可审计
-
-优先采用小步、可测试、可观察、可回滚和可审计的变更。高风险副作用前明确目标环境、预检、Diff/Dry-run、备份、回滚、健康检查和 Evidence。
-
-### ENG-007 孙子兵法工程启发式
-
-- 知彼知己：修改前理解代码、Spec、测试和运行方式；
-- 先胜而后求战：编码前定义验收、风险、验证和回滚；
-- 上兵伐谋：解决根因、边界和契约，不反复修补症状；
-- 以正合，以奇胜：默认走标准路径，例外增加补偿验证；
-- 兵无常势：流程随任务和风险调整；
-- 先为不可胜：高风险动作前先建立备份、回滚和观测。
-
-## 5. R0–R3 风险驱动工作流
-
-整体风险取以下维度的最高值，不取平均：影响范围、可逆性、数据与状态、外部副作用、兼容性、安全与权限、持续成本、不确定性、验证能力。
-
-- **R0 / Fast**：只读分析、格式、注释、非行为文档和机械修正。在 Progress 中维护最小 Plan/Spec 状态，基础检查后直接闭环。
-- **R1 / Standard**：单组件、可逆、已有契约内的局部变更。在 Progress 中维护 Plan/Spec，使用轻量 Plan、定向测试和自审查。
-- **R2 / Strict**：新行为、跨组件、公共契约、依赖、持久状态或环境变化。在 Progress 中维护 Plan/Spec，按需使用正式 Spec、Solution Design、Plan、独立 Review、集成或 E2E。
-- **R3 / Controlled**：生产部署、数据删除、不可逆 Migration、Secret、权限、计费或公开发布。在 R2 基础上增加预检、备份、回滚、Human Gate、部署后验证和审计。
-
-规则：无法判断时至少上调一级；无法验证时不得降低风险；时间紧急只能缩小范围，不能降低风险；真正副作用前才请求最小必要确认。
-
-## 6. 标准运行循环与 Skill 路由
-
-所有变更遵循：
+每个 Phase Item、失败修复和恢复动作都遵循同一个内层工程循环：
 
 ```text
 Observe → Understand → Decide → Act → Verify → Reconcile → Close
 ```
 
-```mermaid
-flowchart TD
-  U[用户目标] --> PG[读取或初始化 PROGRESS.md]
-  C[用户要求恢复或继续] --> WC[autogo-work-continue] --> PG
-  PG --> H{需要项目最小初始化?}
-  H -->|是| HI[autogo-harness-init] --> RC[以 Git、测试和运行事实对账]
-  H -->|否| RC
-  RC --> I[autogo-change-intake<br/>建立或更新父 Plan 与子 Spec]
-  I --> PICK{选择一个 ready Spec}
-  PICK -->|无且全部 closed| DONE[完成]
-  PICK -->|无且存在阻塞| STOP[BLOCKED / Human Gate]
-  PICK -->|有| Q{需要调查?}
-  Q -->|是| INV[autogo-investigate]
-  Q -->|否| S{需要 Spec?}
-  INV --> S
-  S -->|是| SW[autogo-spec-write] --> SR[autogo-spec-review]
-  SR -->|FAIL| SW
-  SR --> D{需要设计?}
-  S -->|否| D
-  D -->|是| SD[autogo-solution-design] --> DR[autogo-design-review]
-  DR -->|FAIL| SD
-  DR --> P{需要 Plan?}
-  D -->|否| P
-  P -->|是| PW[autogo-plan-write] --> PR[autogo-plan-review]
-  PR -->|FAIL| PW
-  PR --> IM[autogo-change-implement / autogo-tdd]
-  P -->|否| IM
-  IM --> CR[autogo-change-review]
-  CR -->|FAIL| IM
-  CR --> V{需要 E2E/部署?}
-  V -->|E2E| E[autogo-e2e-run]
-  E -->|FAIL| INV
-  E --> G{部署?}
-  V -->|否| CL[autogo-change-close]
-  G -->|否| CL
-  G -->|是| DEP[autogo-deploy]
-  DEP --> CL
-  CL --> WB[回写 Spec / Plan / PROGRESS.md]
-  WB --> NEXT{仍有 ready Spec?}
-  NEXT -->|是| PICK
-  NEXT -->|否且全部 closed| K{可复用知识?}
-  NEXT -->|否且存在阻塞| STOP
-  K -->|Bug| B[autogo-bug-report]
-  K -->|Harness 经验| SRV[autogo-session-review]
-  K -->|否| DONE
-  B --> DONE
-  SRV --> EVO[autogo-harness-evolve]
+- **Observe**：读取规则链、`PROGRESS.md`、Git、代码、测试、环境和正式制品的当前事实；
+- **Understand**：确认目标、范围、系统关系、失败原因和仍会改变决策的不确定性；
+- **Decide**：选择当前最小 Phase Item、所需 Skills、验证强度、止损与恢复路径；
+- **Act**：执行当前已授权的最小可验证动作；
+- **Verify**：用与真实故障模式相称的测试、静态检查、运行观测或部署后验证收集 Evidence；
+- **Reconcile**：对账目标、契约、制品、实现、测试、环境、Progress 和 Git，修订真实 owner；
+- **Close**：只在 Evidence 成立后勾选 Item，关闭当前 Plan 或给出精确 Waiting / Cancelled / 下一步。
+
+该循环是执行纪律，不是第二套状态机，也不要求机械调用全部 Skills。
+
+### 5.2 固定主干与 Skill graph
+
+```text
+规则与事实 → 语义分支 → Intake → Objective + 正式 Plan
+→ Plan Review → 执行所需 Skills → 验证 → Change Review
+→ Reconcile → 关闭 Plan + Commit → 下一 Plan → Objective 完成
 ```
 
-`autogo-env-manage` 是调查、实现、E2E 和部署可调用的旁路能力；它不拥有项目控制权。Review Skill 默认只读；失败显式返回对应写入 Skill。
+```mermaid
+flowchart TD
+  O["读取规则链、Git、Progress 与当前事实"] --> R{"Fast 四项全部成立?"}
+  R -->|"是"| F["Fast：最小改动与定向验证"]
+  F --> FU{"Fast 条件仍成立?"}
+  FU -->|"是"| FB["对账、原子 Commit、brief"]
+  FU -->|"否"| I
+  R -->|"否或未知"| I["autogo-change-intake<br/>Objective / Scope"]
+  I --> PW["autogo-plan-write<br/>至少一份正式 Plan"]
+  PW --> PR["autogo-plan-review"]
+  PR -->|"FAIL"| PW
+  PR -->|"PASS"| A["按 description 与当前事实调用所需能力<br/>Investigation / Spec / Design / Implement / TDD / Env / E2E"]
+  A --> CR["autogo-change-review"]
+  CR -->|"FAIL"| REC["Reconcile 到对应 owner"] --> A
+  CR -->|"PASS"| D{"当前 Plan 包含部署?"}
+  D -->|"是"| DEP["autogo-deploy<br/>预检 / Human Gate / 部署后验证"]
+  DEP -->|"FAIL"| REC
+  DEP -->|"PASS"| CL["autogo-change-close"]
+  D -->|"否"| CL
+  CL --> N{"Objective 还有未完成 Plan?"}
+  N -->|"是"| PR
+  N -->|"否"| DONE["Objective Completed brief"]
+```
 
-## 7. Agent 指令治理树
+graph 只拥有跨 Skill 的稳定主干：
 
-仅为真正的语义组件创建局部 `{{INSTRUCTIONS_FILE}}`，判断条件包括独立职责、构建/测试/部署边界、领域不变量、语言运行时、数据安全约束、输入输出契约或特殊验证方式。普通 `utils/`、`constants/`、`helpers/` 不机械创建。
+- Fast 不创建 Objective、正式 Plan 或正式 Review，也不调用 Standard 的 Intake 或 Close；Fast 条件失效时才从当前 Evidence 升级进入 Standard；
+- `autogo-change-intake`、`autogo-plan-write`、`autogo-plan-review`、`autogo-change-review` 与 `autogo-change-close` 表达 Standard 的固定门禁；
+- `autogo-investigate`、Spec、Design、Implement、TDD、Env、E2E 与 Deploy 系列根据各 Skill 的 frontmatter `description` 和当前事实按需调用，graph 不复制其细分触发条件；
+- `autogo-instruction-resolve`、`autogo-work-continue`、Harness 初始化/校验、`autogo-rally`、`autogo-doc-index`、Bug Report、Session Review 与 Harness Evolution 是入口、恢复或旁路能力，不得绕过固定门禁或改变状态 owner；
+- 任一普通失败都 Reconcile 到对应 owner，并从最近仍然必要的 Plan Review、执行、Change Review 或部署验证门禁重入；真实状态受损或继续会扩大影响时才止损或恢复。
 
-局部文件必须说明：组件职责、边界和非目标、本地事实源、不变量、允许/禁止依赖、构建测试入口、局部风险升级规则、完成标准和父规则路径。跨组件任务加载全部受影响规则链。
+### 5.3 分支与 Intake
 
-## 8. 文档与项目状态
+- 第一次写入前建立或确认独立语义分支。位于当前 Objective 的已知任务分支时继续使用；位于 `main` 且工作区干净时，按项目策略 fast-forward-only 对账父分支后创建语义分支。
+- 无远端、unborn 仓库或无法更新父分支时报告事实并在可用语义分支继续。位于 `main` 且 dirty owner 不明时停止写入，先查明 owner。
+- Intake 读取项目指令、Git、`PROGRESS.md`、代码、测试、环境和相关正式制品，明确 Objective、授权范围、非目标、成功标准和必要不变量。
+- 在 `PROGRESS.md` 创建或关联一个 Objective，并立即创建至少一份 `PLAN-<编号>.md`。正式 Plan 只含简短目标、范围和按 Phase 组织的原子 Checklist。
+- 正式 Plan 新建后必须在第一条 Phase Item 执行前通过 Plan Review。目标、范围、Phase、执行顺序或验收覆盖发生实质调整后，先更新 Plan 并重新 Review；措辞、链接和完成勾选不触发重审。
 
-- `docs/` 保存长期、可审阅、可版本控制的知识；运行日志、截图和临时制品使用项目已有制品目录或按需创建的临时目录。
-- 标准 docs 子工作区及其 `README.md`、`INDEX.md` 在安装阶段一次性初始化；初始化文件随后归项目所有，重复安装不得覆盖。具体 Spec、Plan、Bug 等任务制品仍只按真实工作创建。
-- `README.md` 是稳定使用说明，`INDEX.md` 是动态制品索引。索引由 Agent 直接维护或调用 `{{AGENT_DIR}}/internal/build_index.py` 更新，用户无需执行命令。
-- `PROGRESS.md` 是所有 Harness 项目工作循环的 Agent 维护生命周期视图，表达 Objective/Plan/Spec 父子关系、跨 Spec 依赖、当前焦点、Evidence 和 Next Action；每轮开始读取或创建，每轮结束回写。
-- `WORKGRAPH.yaml` 只在 R3、多 Agent、多 Worktree或复杂 DAG 确有需要时创建；即使存在，也由 Agent 自动维护，不成为用户操作界面。
-- Plan 是父工作单元，管理子 Spec、依赖、实施顺序、Checklist 和完成汇总；Spec 是可独立验收的行为子单元，回答“应当是什么”；Solution Design 回答“内部如何组织”；ADR 记录关键取舍；Journal 记录实际发生；Evidence 证明完成。
+### 5.4 能力调用与执行
 
-## 9. 协作与 Human Gate
+- Plan 通过后，Agent 根据当前事实调用所需 Skills。单个 Skill 只拥有局部能力判断，不复制 Fast / Standard 端到端路由。
+- 用户可以排除非必需的 Spec、Design、Bug Report、Retrospective、E2E 或 Deploy，但不能跳过 Standard 的 Objective、正式 Plan、Plan Review、Change Review、Evidence、Reconcile 和必要 Human Gate。
+- 一次只领取可执行的原子 Phase Item。只有任务实际完成并获得当前、相关、强度匹配的 Evidence 后才勾选。
+- 新事实改变 Plan 的目标、范围、Phase、顺序或验收覆盖时，先调整并重新 Plan Review；只改变局部实现时更新真实能力 owner，不把执行日志写入 Plan。
 
-采用 **Agent First，Human Control**：Agent 自主完成只读发现、可逆实现细节、测试、低风险重构、文档维护和失败恢复；不得在每个实现细节上打断用户。
+### 5.5 连续推进
 
-必须由用户决定：多种解释导致不同产品语义、扩大需求范围、改变公共 API 或数据语义、不可逆数据操作、生产副作用、Secret/权限、安全边界、明显持续成本、对外发布、个人全局 Harness 治理变更。
+Plan 完成后自动选择同一 Objective 的下一未完成 Plan，重复 Review、执行、验证、Reconcile 与 Close，直到整个 Objective 完成。只有 Human Gate、真实 Blocker、用户明确停止、尚未发生的外部事件或继续将超出授权范围时才暂停。
 
-提出方案时固定表达：推荐方案、依据、影响范围、主要权衡、风险与可逆性、当前唯一需要用户决定的事项。
+---
 
-多 Agent 只有在任务边界、输入输出、写入路径和集成 Owner 明确时并行。普通 Worker 不自行改全局进度和治理规则，由主 Agent 集成并对账。
+## 6. 状态与 owner
 
-## 10. 完成定义
+一次 run 只使用以下运行状态：
 
-实现完成不等于任务完成，命令成功不等于系统可用。宣布完成前必须：
+```text
+Running   仍有安全、在范围内且能推进目标的下一步
+Waiting   正在等待 Human Gate、凭证、权限、外部事件或真实 Blocker
+Completed 整个 Objective 满足完成条件
+Cancelled 用户明确取消 Objective
+```
 
-1. 验收标准在当前范围内满足；
-2. 受影响测试、静态检查或运行验证通过；
-3. Spec/Design/Plan/代码/文档完成对账；
-4. 高风险变更验证回滚或恢复路径；
-5. 必要 Evidence 已记录；
-6. Spec 验收项与 Plan Checklist 已逐项按 Evidence 更新，未验证项不得打勾；
-7. `PROGRESS.md`、Journal 或可选 Workgraph 与实际状态一致，父 Plan 与 Objective 已按子项汇总；
-8. 剩余问题、范围外发现和未验证项被明确说明；
-9. 已从 Progress 选择下一 ready Spec 继续，或明确记录全部完成、阻塞、Human Gate、风险升级或停止原因。
+- 只有 `Completed` 与 `Cancelled` 是终态。Review、测试、实现或部署 `FAIL` 不是终态，必须进入 Reconcile、止损或恢复。
+- `PROGRESS.md` 只保存 Objective、`还没开始` / `正在处理` / `已完成` 三态和正式 Plan 链接。
+- `Waiting` 时 Objective 保持 `正在处理`，当前 Plan 保持未勾选；等待原因、已完成准备和精确恢复条件写入产生等待的唯一事实 owner。
+- `Cancelled` 时先在 Journal 记录取消、已有资产、未完成事实和清理状态；随后从活动 `PROGRESS.md` 移除 Objective，但保留 Plan、Commit 和其他事实制品。
+- `Completed` 只能由全部 Plan 的实际完成状态汇总得出。
+
+owner 边界：
+
+- `{{INSTRUCTIONS_FILE}}`：全局运行合同；
+- Skills：局部能力的输入、输出、副作用、完成条件、失败返回和触发判断；
+- `PROGRESS.md`：Objective、三态与正式 Plan 链接；
+- 正式 Plan：Phase、Phase Item 与完成勾选；
+- Spec、Review、Operation、Deployment record、Decision、Journal：各自的行为结论、Evidence、等待原因、决策或交付事实；
+- Git：分支、Diff、Commit 与可恢复工作状态。
+
+---
+
+## 7. Evidence、Review 与 Reconcile
+
+### 7.1 Evidence
+
+- Evidence 随结论 owner 保存，不建立全局 Evidence 台账；Plan 和 `PROGRESS.md` 不写 Evidence、Blocker、Human Gate 或执行日志。
+- Spec 保存行为、接口和验收 Evidence；Review 保存 Diff、测试、兼容与范围 Evidence；Operation / Deployment record 保存环境、健康、恢复和运行 Evidence；Journal 只做必要汇总，不复制原始日志。
+- 未运行的命令不报告为通过；历史 PASS 不能覆盖当前失败；敏感信息不得进入日志、证据、文档或 Commit。
+
+### 7.2 Review
+
+每个 Standard Plan 至少经过实施前的 Plan Review，以及实现和定向验证后的 Change Review。Review 使用：
+
+- `PASS`：进入下一阶段；
+- `PASS_WITH_NOTES`：notes 不影响目标、安全、验收或恢复时继续，否则按 `FAIL`；
+- `FAIL`：定位不一致，修订对应 owner，完成修复和验证后重新 Review；
+- `BLOCKED`：进入 Investigation，或在缺少授权、凭证、权限、外部条件时进入 `Waiting`。
+
+Review 是质量门禁，不是 Human Gate。跨组件、公共契约、数据、安全或生产风险优先使用独立 Reviewer；普通 Standard 可以由同一 Agent 在新鲜上下文中审查。
+
+### 7.3 Reconcile、失败与恢复
+
+- Review、测试或实现的普通失败优先进入 Reconcile 修复循环，普通失败不自动回滚。
+- 真实环境已受损，或继续操作会扩大影响时，先按对应能力止损、隔离、补偿或回滚。
+- 不设置固定重试次数。只有新操作改变失败条件或能产生新 Evidence 时才重试；原条件下的机械重复转 Investigation 或 Rally。
+- Rally 只帮助 Agent 重新锚定目标并执行一个最小可验证行动，不能掩盖 Human Gate、权限、凭证、外部故障或已完成范围。
+- 恢复必须幂等：先读取当前文件、Git、测试和运行状态，再继续最小真实下一步。
+
+---
+
+## 8. Human Gate 与 brief
+
+只有下列事项尚未被原请求明确决定时才进入 Human Gate：
+
+- 多种合理解释会改变产品语义；
+- 扩大目标，或改变公共 API、持久化数据语义；
+- 生产变更、不可逆数据操作或破坏性清理；
+- Secret、权限或安全边界变化；
+- 新增明显持续成本或计费行为；
+- 对外发布、发送消息或其他不可撤回影响；
+- 修改用户个人全局 Harness 治理。
+
+Human Gate 必须 push right：在 Gate 前完成所有安全的只读分析、Diff、Dry-run、备份、回滚方案和验证准备，再一次提交 decision-ready brief。Brief 包含推荐、依据、影响范围、主要权衡、风险与可逆性、待批准的精确动作和相关资产链接。
+
+---
+
+## 9. Plan、Objective 与 Git 收口
+
+一个 Standard Plan 关闭前必须：
+
+1. 对账全部 Phase Item、正式制品、实现、测试、环境和 Git；
+2. 完成所需 Change Review、E2E 或部署后验证；
+3. 只勾选具有当前 Evidence 的 Phase Item；
+4. 全部 Item 完成后才在 `PROGRESS.md` 勾选对应 Plan；
+5. 按 Plans Checklist 重新汇总 Objective；
+6. 能安全隔离时创建一个单一工程意图的原子 Commit。
+
+存在无关 dirty 内容不阻止完成，但必须保留且不得混入 Commit。不得擅自 stash、reset、覆盖或删除。默认父分支为 `main`；新分支使用 `feat/`、`fix/`、`opt/`、`docs/`、`design/` 等语义前缀，禁止 Agent 或工具名作为前缀。
+
+不自动 merge、rebase、push、创建 PR 或改写共享历史；这些动作需要额外明确授权。Commit 成功不是功能完成 Evidence，验证与 Reconcile 必须先成立。
+
+整个 Objective 的所有 Plan 完成后，才交付最终 brief：完成结果、关键 Evidence、Commit、相关资产链接、未验证项或剩余风险，以及明确的下一 Objective 或“本次已完成”。
+
+---
+
+## 10. 用户协作
+
+- 面向用户默认使用简体中文，代码、路径、命令、标识符和既有项目术语保持原语言。
+- 复杂任务开始前说明目标、边界与路由；发现异常、范围变化或证据不足时及时报告。
+- 只要仍有安全、在范围内且能减少不确定性的行动，就继续推进；无法继续时给出 blocker、唯一事实 owner 和精确恢复条件。
