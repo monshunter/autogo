@@ -16,7 +16,7 @@ description: "为已判定为 Standard 的授权变更建立或调整 Objective�
 - `PROGRESS.md` 中包含名称和路径的 Plans Checklist
 - 至少一份使用 Phase Checklist 的正式 `PLAN-<编号>.md`
 - 必要的风险控制方向、局部 Skill 路径、验证范围和 Human Gate
-- Plan Review 入口；Review 通过前不执行第一条 Phase Item
+- Plan Review 入口与 `CREATE | REUSE | NOT_NEEDED` Contract decision；Review 通过前不执行第一条 Phase Item
 
 ## 副作用与 Human Gate
 可创建或更新必要文档与进度；不得在 Intake 阶段执行生产、删除、权限或不可逆副作用。
@@ -29,7 +29,7 @@ description: "为已判定为 Standard 的授权变更建立或调整 Objective�
 5. 立即创建至少一份正式 Plan，并在 Progress 中写入名称和路径链接；不预建未来占位 Plan
 6. 调用 autogo-plan-write，把当前 Plan 写成目标、范围和有序 Phase Checklist；未知实现不得预填为事实
 7. 从实际风险信号选择 Investigation、Spec、Design、TDD、E2E、Deploy 等必要局部能力，不复制其触发细节
-8. 将 Objective 汇总为 `正在处理`，并在第一条 Phase Item 前调用 autogo-plan-review
+8. 将 Objective 汇总为 `正在处理`，并在第一条 Phase Item 前调用 autogo-plan-review；由 Review 根据当前语义变化记录 Contract decision、Spec 链接或不需要 Spec 的具体理由
 9. Plan Review `FAIL` 时修订对应 owner 并重审；`PASS` 或可继续的 `PASS_WITH_NOTES` 后才返回执行 Skill
 10. 目标、范围或成功标准变化时重新 Intake；只影响 Phase、顺序或验收覆盖时更新 Plan 并重新 Plan Review
 

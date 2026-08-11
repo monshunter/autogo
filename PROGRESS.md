@@ -57,3 +57,11 @@ Status: 已完成
 Plans:
 - [x] [PLAN-004：移除无效资源 checksum 与综合校验入口](docs/plans/PLAN-004.md)
 ---
+
+---
+ID: OBJ-005
+Objective: 根据 Askme 真实交付复盘修订 AutoGo Harness 的渐进式契约与交付闭环
+Status: 已完成
+Plans:
+- [x] [PLAN-005：建立可验证的 Standard 交付闭环](docs/plans/PLAN-005.md)
+---

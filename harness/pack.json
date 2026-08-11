@@ -223,6 +223,14 @@
       "mode": "0644"
     },
     {
+      "id": "skills/autogo-change-close/scripts/validate_delivery_trace.py",
+      "kind": "file",
+      "scope": "locale",
+      "source": "skills/autogo-change-close/scripts/validate_delivery_trace.py",
+      "target": "skills/autogo-change-close/scripts/validate_delivery_trace.py",
+      "mode": "0755"
+    },
+    {
       "id": "skills/autogo-change-implement/SKILL.md",
       "kind": "file",
       "scope": "locale",
@@ -428,6 +436,14 @@
       "scope": "locale",
       "source": "skills/autogo-work-continue/SKILL.md",
       "target": "skills/autogo-work-continue/SKILL.md",
+      "mode": "0644"
+    },
+    {
+      "id": "skills/autogo-work-journal/SKILL.md",
+      "kind": "file",
+      "scope": "locale",
+      "source": "skills/autogo-work-journal/SKILL.md",
+      "target": "skills/autogo-work-journal/SKILL.md",
       "mode": "0644"
     },
     {

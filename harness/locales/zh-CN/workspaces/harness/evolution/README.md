@@ -6,8 +6,9 @@
 
 ## 制品与命名
 
-- Evolution 使用 `EVO-<编号>.md`，区分 Observation、Candidate、Proposal 与 Applied Result。
+- Evolution 使用 `EVO-<编号>.md`，记录 `OBSERVATION`、`CANDIDATE` 或 `PROPOSAL`；应用结果保存在同一演进链。
 - 单次普通问题不直接升级为规则；提案必须写明复杂度变化、验证和回滚。
+- Session Review 的 `NO_EVOLUTION` 只写入当前 Journal，不创建空 Evolution 文档。
 
 ## 生命周期与归档
 

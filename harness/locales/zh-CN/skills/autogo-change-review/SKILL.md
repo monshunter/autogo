@@ -25,10 +25,11 @@ description: "以新鲜上下文审查 Standard 变更的正确性、兼容性�
 2. 先阅读目标和验收，再审 Diff
 3. 检查所有 producer/consumer、接口、数据和状态链路
 4. 检查异常、并发、安全、资源和兼容性
-5. 检查测试是否真正覆盖当前 Spec、已完成 Phase Items 与回归风险
-6. 检查无关改动、过度设计和文档漂移
-7. 只记录发现；`FAIL` 显式返回对应 owner 进入 Reconcile，修复和验证后重新 Review，不因普通失败自动回滚
-8. Standard 将 Verdict、缺失 Evidence 和下一路由写入 Review；standalone Review-only 只报告。Plan 只更新任务是否完成，PASS 不自动勾选 Progress 中的上层 Plan
+5. 检查 Plan Review 的 Contract decision、`CREATE/REUSE` Spec owner 或 `NOT_NEEDED` 理由是否与实际语义变化一致
+6. 检查测试是否真正覆盖当前 Spec、已完成 Phase Items 与回归风险；真实浏览器、跨组件 smoke、from-zero/restart 或部署后 E2E 必须在运行前链接稳定 `SCN-*`
+7. 检查无关改动、过度设计、Scenario/Operation 混淆和文档漂移
+8. 只记录发现；缺少 Contract decision、Scenario 或其他关闭不变量时 `FAIL` 并返回对应 owner进入 Reconcile，修复和验证后重新 Review，不因普通失败自动回滚
+9. Standard 将 Verdict、缺失 Evidence 和下一路由写入 Review；standalone Review-only 只报告。Plan 只更新任务是否完成，PASS 不自动勾选 Progress 中的上层 Plan
 
 ## 验证与完成
 - 每条发现有位置、证据、影响和建议

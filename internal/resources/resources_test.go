@@ -44,12 +44,12 @@ func Seeds() []Seed {
 
 func TestCatalogShapeAndContent(t *testing.T) {
 	files := Files()
-	if got, want := len(files), 42; got != want {
+	if got, want := len(files), 44; got != want {
 		t.Fatalf("Files() count = %d, want %d", got, want)
 	}
 
 	wantKinds := map[string]int{
-		"skills/":    28,
+		"skills/":    30,
 		"templates/": 12,
 	}
 	gotKinds := map[string]int{}
@@ -285,6 +285,8 @@ func TestSkillRoutingLivesOnlyInRootContract(t *testing.T) {
 		"autogo-plan-write<br/>至少一份正式 Plan",
 		"按 description 与当前事实调用所需能力",
 		"autogo-deploy<br/>预检 / Human Gate / 部署后验证",
+		"autogo-session-review<br/>NO_EVOLUTION 或 EVO",
+		"autogo-work-journal<br/>Commit 前恢复上下文",
 		"从最近仍然必要的 Plan Review",
 		"单个 Skill 只拥有局部能力判断",
 	} {
@@ -316,7 +318,7 @@ func TestSkillRoutingLivesOnlyInRootContract(t *testing.T) {
 		}
 	}
 
-	if got, want := skillCount, 24; got != want {
+	if got, want := skillCount, 25; got != want {
 		t.Fatalf("skill count = %d, want %d", got, want)
 	}
 }
@@ -348,6 +350,10 @@ func TestProgressTracksOnlyObjectivesAndPlans(t *testing.T) {
 		"autogo-change-review",
 		"Reconcile 到对应 owner",
 		"autogo-deploy<br/>预检 / Human Gate / 部署后验证",
+		"autogo-session-review<br/>NO_EVOLUTION 或 EVO",
+		"autogo-work-journal<br/>Commit 前恢复上下文",
+		"CREATE | REUSE | NOT_NEEDED",
+		"SCN-*",
 		"autogo-change-close",
 		"从最近仍然必要的 Plan Review",
 		"立即创建至少一份 `PLAN-<编号>.md`",
@@ -433,6 +439,9 @@ func TestProgressTracksOnlyObjectivesAndPlans(t *testing.T) {
 		"templates/documents/spec.md",
 		"父 Plan：", "AC-001", "## 验收证据",
 	)
+	assertAssetContains("templates/documents/review.md", "## Contract decision", "`CREATE`")
+	assertAssetContains("templates/documents/scenario.md", "# SCN-001：", "关联验收：", "## 自动化入口", "后台状态：")
+	assertAssetContains("templates/documents/journal.md", "记录类型：delivery", "Session Review：NO_EVOLUTION", "## 预期 Commit subject")
 	assertAssetContains(
 		"skills/autogo-harness-validate/scripts/validate_harness.py",
 		"ROOT_WORKFLOW_MARKERS", "SKILL_WORKFLOW_MARKERS", "ROOT_RETIRED_RISK", "REFERENCE_EXAMPLE",
@@ -455,19 +464,43 @@ func TestProgressTracksOnlyObjectivesAndPlans(t *testing.T) {
 		"autogo-env-manage",
 		"autogo-e2e-run",
 		"autogo-deploy",
+		"autogo-session-review",
+		"autogo-work-journal",
 		"autogo-change-close",
 	} {
 		assertAssetContains("skills/"+skill+"/SKILL.md", "Progress")
 	}
 	assertAssetContains("skills/autogo-change-intake/SKILL.md", "Fast 也不调用本 Skill", "至少一份正式 Plan", "第一条 Phase Item")
 	assertAssetContains("skills/autogo-plan-write/SKILL.md", "不能把正式 Plan 视为可选", "## Phase N：标题", "Review 通过前不执行第一条 Item")
-	assertAssetContains("skills/autogo-plan-review/SKILL.md", "才允许执行第一条 Item", "实质调整后必须重新审查")
+	assertAssetContains("skills/autogo-plan-review/SKILL.md", "才允许执行第一条 Item", "实质调整后必须重新审查", "CREATE | REUSE | NOT_NEEDED", "Spec owner")
 	assertAssetContains("skills/autogo-change-implement/SKILL.md", "Fast 未创建 Objective、Plan 或 Review", "Standard 的 Progress 与正式制品事实一致", "Fast 默认不创建任何生命周期制品")
 	assertAssetContains("skills/autogo-tdd/SKILL.md", "Red/Green", "Fast 只保留测试 Evidence")
-	assertAssetContains("skills/autogo-change-review/SKILL.md", "进入 Reconcile", "不因普通失败自动回滚", "standalone Review-only", "项目状态也完全只读")
+	assertAssetContains("skills/autogo-change-review/SKILL.md", "进入 Reconcile", "不因普通失败自动回滚", "standalone Review-only", "项目状态也完全只读", "SCN-*")
 	assertAssetContains("skills/autogo-work-continue/SKILL.md", "最近一次 Plan Review", "存在下一 Plan 时立即继续")
-	assertAssetContains("skills/autogo-change-close/SKILL.md", "Waiting", "Cancelled", "下一未完成 Plan", "原子 Commit", "Fast 直接按根合同对账")
+	assertAssetContains("skills/autogo-session-review/SKILL.md", "NO_EVOLUTION | OBSERVATION | CANDIDATE | PROPOSAL", "每个 Standard Commit 前")
+	assertAssetContains("skills/autogo-work-journal/SKILL.md", "记录类型为 `delivery`、`handoff` 或 `cancel`", "Session Review：NO_EVOLUTION", "不回填 Commit hash")
+	assertAssetContains("skills/autogo-change-close/SKILL.md", "Waiting", "Cancelled", "下一未完成 Plan", "原子 Commit", "Fast 直接按根合同对账", "validate_delivery_trace.py", "--mode strict")
+	assertAssetContains("skills/autogo-change-close/scripts/validate_delivery_trace.py", "CONTRACT_DECISION_MISSING", "SPEC_OWNER_MISMATCH", "SCENARIO_LINK_MISSING", "JOURNAL_DELIVERY_MISSING", "SESSION_REVIEW_MISSING")
 	assertAssetContains("skills/autogo-deploy/SKILL.md", "普通失败不自动回滚", "真实状态受损")
+
+	closeSteps := strings.SplitN(assets["skills/autogo-change-close/SKILL.md"], "## 执行步骤", 2)
+	if len(closeSteps) != 2 {
+		t.Fatal("change-close has no execution steps")
+	}
+	previous := -1
+	for _, marker := range []string{"autogo-session-review", "autogo-work-journal", "--mode strict", "原子 Commit"} {
+		position := strings.Index(closeSteps[1], marker)
+		if position < 0 || position <= previous {
+			t.Errorf("change-close marker %q is missing or out of order", marker)
+		}
+		previous = position
+	}
+	for _, marker := range []string{"`handoff`", "`cancel`", "不得继续 Journal 或 Commit"} {
+		combined := assets["skills/autogo-change-close/SKILL.md"] + assets["skills/autogo-session-review/SKILL.md"] + assets["skills/autogo-work-journal/SKILL.md"]
+		if !strings.Contains(combined, marker) {
+			t.Errorf("Standard close replay marker is missing: %q", marker)
+		}
+	}
 }
 
 func TestRallyRecoveryContract(t *testing.T) {
@@ -532,7 +565,7 @@ func TestSkillNamesFollowAgentSkillsSpecification(t *testing.T) {
 		"{{AGENT_DIR}}", ".agent-test",
 		"{{INSTRUCTIONS_FILE}}", "INSTRUCTIONS.md",
 	)
-	legacyNames := make([]string, 0, 24)
+	legacyNames := make([]string, 0, 25)
 	for _, asset := range Files() {
 		if !strings.HasPrefix(asset.Path, "skills/") || !strings.HasSuffix(asset.Path, "/SKILL.md") {
 			continue
@@ -589,7 +622,7 @@ func TestSkillNamesFollowAgentSkillsSpecification(t *testing.T) {
 		}
 		legacyNames = append(legacyNames, strings.TrimPrefix(skillName, "autogo-"))
 	}
-	if got, want := len(legacyNames), 24; got != want {
+	if got, want := len(legacyNames), 25; got != want {
 		t.Fatalf("skill count = %d, want %d", got, want)
 	}
 

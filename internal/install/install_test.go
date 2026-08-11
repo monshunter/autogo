@@ -84,7 +84,7 @@ func TestFreshInstallUsesOnlySelectedAgent(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got, want := len(skills), 24; got != want {
+			if got, want := len(skills), 25; got != want {
 				t.Fatalf("installed skill count = %d, want %d", got, want)
 			}
 			assertOnlySkillsDirectory(t, filepath.Join(root, test.agentDir))

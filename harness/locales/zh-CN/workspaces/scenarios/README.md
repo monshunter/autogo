@@ -6,7 +6,8 @@
 
 ## 制品与命名
 
-- 场景文档使用稳定场景 ID 或与项目既有测试编号一致的文件名。
+- 场景文档使用 `SCN-<编号>.md` 或项目已有的稳定场景 ID，并链接对应 Spec AC。
+- 每份 Scenario 说明角色与用户结果、环境/fixture/前置状态、可重复步骤、UI/API/后台预期、清理恢复、自动化入口和最新 Evidence 引用。
 - 日志、截图和录像存入项目制品目录；本文档只保存摘要与引用。
 
 ## 生命周期与归档
@@ -15,7 +16,7 @@
 
 ## 负责的 Skills
 
-`autogo-e2e-run`、`autogo-env-manage`。
+`autogo-e2e-run`、`autogo-env-manage`。真实浏览器、跨组件 smoke、from-zero/restart 或部署后 E2E 在运行前必须已有 Plan → `SCN-*` 链接；脚本文件头或运行输出声明对应 ID。
 
 ## INDEX 维护
 

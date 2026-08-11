@@ -1,6 +1,6 @@
 # AutoGo v0.3.0
 
-AutoGo 是 Personal Agent Harness 的安装工具。它把工程治理规则、24 个 Skill 和完整参考样例安装到现有项目，让 Codex 或 Claude Code 直接使用这些能力；四项可选机械辅助由对应 Skill 自包含。
+AutoGo 是 Personal Agent Harness 的安装工具。它把工程治理规则、25 个 Skill 和完整参考样例安装到现有项目，让 Codex 或 Claude Code 直接使用这些能力；五项可选机械辅助由对应 Skill 自包含。
 
 AutoGo 只负责安装、更新和迁移 Harness。它不接管 Agent 的计划、工具调用或任务状态，也不会在目标项目中安装任务 CRUD Runtime。
 
@@ -133,7 +133,7 @@ autogo --version
 
 AutoGo 维护一套通用 Harness 资源。Agent 参数只决定目标路径、治理文件名和 Manifest 归属，不会生成两套不同的工作流正文。
 
-24 个 Skill 不各自维护重复的“后续路由”章节。主流程、失败回流和旁路能力统一记录在项目根 `AGENTS.md` 或 `CLAUDE.md` 的“Standard 主循环与 Skill 路由”章节，减少多处同步造成的漂移。
+25 个 Skill 不各自维护重复的“后续路由”章节。主流程、失败回流和旁路能力统一记录在项目根 `AGENTS.md` 或 `CLAUDE.md` 的“Standard 主循环与 Skill 路由”章节，减少多处同步造成的漂移。
 
 ### 3.1 Codex
 
@@ -201,7 +201,7 @@ project/
     └── specs/{README.md,INDEX.md}
 ```
 
-两种适配都直接安装 catalog 中的全部材料，包括 24 个完整 Skill、完整参考样例，以及 10 个标准 docs 工作域的 README/INDEX。Codex 的 `.agents/` 与 Claude Code 的 `.claude/` 都只包含 `skills/`；参考样例、说明和安装清单统一进入项目 `.autogo/`。四个 Python 脚本分别安装在其 owner Skill 的 `scripts/` 中，不生成共享 `internal/` 目录。不存在“简洁版/完整版”安装模式，也不会随着项目推进再切换 Harness 版本。所有 Skill 的目录名和 frontmatter `name` 都使用 `autogo-` 前缀，例如 `autogo-change-intake`，避免与项目或其他发行方的同名 Skill 冲突。[Agent Skills 规范](https://agentskills.io/specification)只使用 `name` 和 `description` 发现与触发 Skill，因此所有“何时使用 / 不使用”的信息都位于 `description`，正文只在命中后加载并负责执行合同；AutoGo Skill 也不携带自定义 `metadata`。Claude Code 的 Skill 不再是指向 `.agents/skills/` 的包装文件，也不额外安装 `continue` 或 `evo` 别名 Skill。
+两种适配都直接安装 catalog 中的全部材料，包括 25 个完整 Skill、完整参考样例，以及 10 个标准 docs 工作域的 README/INDEX。Codex 的 `.agents/` 与 Claude Code 的 `.claude/` 都只包含 `skills/`；参考样例、说明和安装清单统一进入项目 `.autogo/`。五个 Python 脚本分别安装在其 owner Skill 的 `scripts/` 中，不生成共享 `internal/` 目录。不存在“简洁版/完整版”安装模式，也不会随着项目推进再切换 Harness 版本。所有 Skill 的目录名和 frontmatter `name` 都使用 `autogo-` 前缀，例如 `autogo-change-intake`，避免与项目或其他发行方的同名 Skill 冲突。[Agent Skills 规范](https://agentskills.io/specification)只使用 `name` 和 `description` 发现与触发 Skill，因此所有“何时使用 / 不使用”的信息都位于 `description`，正文只在命中后加载并负责执行合同；AutoGo Skill 也不携带自定义 `metadata`。Claude Code 的 Skill 不再是指向 `.agents/skills/` 的包装文件，也不额外安装 `continue` 或 `evo` 别名 Skill。
 
 `PROGRESS.md` 与 docs 工作区的 `README.md` / `INDEX.md` 都是 create-if-missing 项目文件：缺失时由 `autogo -i` 创建，已有内容及权限在重复安装和 `--force` 下始终保留。`PROGRESS.md` 由主 Agent 维护，Codex 与 Claude Code 共用项目根的同一份文件。
 
@@ -242,7 +242,8 @@ Fast：规则与工作树 → 最小改动 → 定向验证 → 对账 → 原�
 
 Standard：规则与事实 → 语义分支 → Objective + 正式 Plan
         → Plan Review → 所需 Skills → 验证 → Change Review
-        → Reconcile → 关闭 Plan + 原子 Commit → 下一 Plan → Objective 完成
+        → Reconcile → Session Review → Journal → trace 检查 + 原子 Commit
+        → 下一 Plan → Objective 完成
 ```
 
 Fast 只在目标明确、影响局部、改动可逆、结果可验四项都成立时使用，不创建 Objective、正式 Plan 或正式 Review；任一条件失效立即升级 Standard。Standard 的每个交付增量都有正式 Plan，并在第一条 Phase Item 前通过 Plan Review。
@@ -279,11 +280,11 @@ WORKGRAPH.yaml
 | 路由 | 准入与固定制品 |
 |---|---|
 | Fast | 明确、局部、可逆、可验全部成立；不创建 Objective、Plan、Review，只保留最小验证与 brief |
-| Standard | Fast 任一条件为否或未知；使用语义分支、Objective、正式 Plan、Plan Review、Change Review、Evidence、Reconcile 和必要 Human Gate |
+| Standard | Fast 任一条件为否或未知；使用语义分支、Objective、正式 Plan、Plan Review、Change Review、Session Review、Journal、delivery trace、Evidence、Reconcile 和必要 Human Gate |
 
 Progress 只记录最上层的 Objective 区块与内嵌 Plans Checklist，不使用表格或独立 Plans 章节，也不复制正式 Plan 的 Phase 和 Item。Agent 在新目标出现、Plan 开始、Plan 完成以及 Plans 新增/拆分/调整时更新它；Objective 始终按 Checklist 汇总。
 
-Standard Intake 后立即创建至少一份正式 Plan。每份 Plan 只是一份按 Phase 组织的 Markdown Checklist：Phase 是边界清楚的小目标，Item 是可一次领取和完成的原子任务。Plan 与 Checklist 不拆分，Item 不展开实现过程，Plan 不保存执行过程、验证记录或额外状态。新建或实质调整的 Plan 必须在第一条 Item 前通过 Plan Review。
+Standard Intake 后立即创建至少一份正式 Plan。每份 Plan 只是一份按 Phase 组织的 Markdown Checklist：Phase 是边界清楚的小目标，Item 是可一次领取和完成的原子任务。Plan 与 Checklist 不拆分，Item 不展开实现过程，Plan 不保存执行过程、验证记录或额外状态。新建或实质调整的 Plan 必须在第一条 Item 前通过 Plan Review，并记录 `CREATE | REUSE | NOT_NEEDED` Contract decision。真实浏览器、跨组件 smoke、from-zero/restart 或部署后 E2E 的 Item 在运行前链接稳定 `SCN-*`。
 
 Standard 不使用风险分数或等级。Agent 直接从目标未知、跨组件或契约、数据语义、并发容量、外部依赖、Secret 权限、生产破坏性或普通局部风险等实际信号，选择调查、兼容迁移、故障恢复、安全审查、Human Gate 或定向测试。
 
@@ -298,8 +299,8 @@ autogo-plan-write         autogo-plan-review
 autogo-change-implement   autogo-tdd
 autogo-change-review      autogo-e2e-run
 autogo-env-manage         autogo-deploy
-autogo-change-close       autogo-bug-report         autogo-doc-index
-autogo-session-review
+autogo-session-review     autogo-work-journal       autogo-change-close
+autogo-bug-report         autogo-doc-index
 autogo-harness-init       autogo-harness-validate   autogo-harness-evolve
 autogo-rally
 ```
@@ -307,10 +308,11 @@ autogo-rally
 其中：
 
 - Review 型 Skill 默认只读；
+- 每个 Standard Commit 前由 `autogo-session-review` 给出四态结果，再由 `autogo-work-journal` 保存恢复摘要；`autogo-change-close` 运行只读 trace 后才提交；
 - `autogo-harness-init` 负责安装后的项目理解和按需初始化，不负责安装 Harness；
 - `autogo-harness-evolve` 默认生成 Proposal，不能自行削弱风险、证据或 Human Gate 约束；
 - `autogo-rally` 只在排除真实 Blocker 后恢复到下一项最小可验证行动，不拥有风险、路由或完成判断权限；
-- 每个 Agent 目录都包含相同的 24 个完整 Skill，治理与路由正文只有一套源码事实源；Skill 的脚本、样例、资料和静态资源均由自身目录拥有。
+- 每个 Agent 目录都包含相同的 25 个完整 Skill，治理与路由正文只有一套源码事实源；Skill 的脚本、样例、资料和静态资源均由自身目录拥有。
 
 ## 8. 安装与更新安全
 
@@ -381,7 +383,7 @@ Go 格式、单元测试、竞态检查、静态检查和交叉编译仍在项�
 - 默认 Codex、显式 Claude Code，以及同项目共存；
 - `zh-CN` 默认/显式选择、尚未发行的 `en-US` 拒绝、资源包缺失 fail closed；
 - dry-run、幂等更新和非法 Agent 拒绝；
-- 生成项目中的 24 个 `autogo-` 前缀 Skill、Agent 对应目录、模板、治理文件、Manifest 和具体正文，且不生成共享 `internal/`、`templates/workspace/` 或 `workflows/` 目录；
+- 生成项目中的 25 个 `autogo-` 前缀 Skill、Agent 对应目录、模板、治理文件、Manifest 和具体正文，且不生成共享 `internal/`、`templates/workspace/` 或 `workflows/` 目录；
 - 两种 Agent 的 Skill 内容不引用另一种 Agent 的专属路径，共存项目只保留一个共享 docs 区块。
 
 Go 测试覆盖资源结构和 symlink 拒绝、本地修改保护、无备份 force 替换、旧 Manifest 升级、旧版本迁移、Manifest 防伪和事务回滚。其他独立命令分别执行隔离 `AUTOGO_HOME` 安装、Linux/macOS amd64/arm64 交叉构建和 diff 检查。`temp/` 不属于发行内容；验收后保留隔离安装根与三个生成项目，方便直接检查。

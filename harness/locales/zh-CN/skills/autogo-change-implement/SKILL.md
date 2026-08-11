@@ -15,7 +15,7 @@ description: "在批准范围内实施代码、配置、迁移、测试和必要
 - 实际变更说明、偏离 Plan 的原因和新发现
 - 可复核 Diff 与局部验证 Evidence
 - Standard 中仅在任务实际完成后更新的 Spec 验收项与 Phase Item；Fast 不创建或更新 Progress/Plan
-- Standard 必要时写入 Spec、Journal 或 Agent Todo 的实现结果；Fast 默认不创建任何生命周期制品
+- Standard 必要时写入 Spec 或 Agent Todo 的实现结果；Journal 由 autogo-work-journal 在关闭前独立拥有，Fast 默认不创建任何生命周期制品
 
 ## 副作用与 Human Gate
 可修改项目文件和执行当前风险允许的命令；生产、删除、权限和不可逆动作受 Human Gate。

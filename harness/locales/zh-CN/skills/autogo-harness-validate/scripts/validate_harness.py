@@ -32,14 +32,15 @@ EXPECTED_SKILLS = {
     "autogo-change-intake", "autogo-work-continue", "autogo-investigate", "autogo-spec-write", "autogo-spec-review",
     "autogo-solution-design", "autogo-design-review", "autogo-plan-write", "autogo-plan-review", "autogo-change-implement",
     "autogo-tdd", "autogo-change-review", "autogo-e2e-run", "autogo-env-manage", "autogo-deploy", "autogo-change-close",
-    "autogo-bug-report", "autogo-rally", "autogo-doc-index", "autogo-instruction-resolve", "autogo-session-review",
+    "autogo-work-journal", "autogo-bug-report", "autogo-rally", "autogo-doc-index", "autogo-instruction-resolve", "autogo-session-review",
     "autogo-harness-init", "autogo-harness-validate", "autogo-harness-evolve",
 }
 LIFECYCLE_SKILLS = {
     "autogo-harness-init", "autogo-change-intake", "autogo-work-continue", "autogo-investigate",
     "autogo-spec-write", "autogo-spec-review", "autogo-solution-design", "autogo-design-review",
     "autogo-plan-write", "autogo-plan-review", "autogo-change-implement", "autogo-tdd",
-    "autogo-change-review", "autogo-env-manage", "autogo-e2e-run", "autogo-deploy", "autogo-change-close",
+    "autogo-change-review", "autogo-env-manage", "autogo-e2e-run", "autogo-deploy", "autogo-session-review",
+    "autogo-work-journal", "autogo-change-close",
 }
 SKILL_NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 REQUIRED_DOC_WORKSPACES = {
@@ -57,6 +58,9 @@ ROOT_WORKFLOW_MARKERS = (
     "autogo-change-review",
     "Reconcile 到对应 owner",
     "autogo-deploy<br/>预检 / Human Gate / 部署后验证",
+    "autogo-session-review<br/>NO_EVOLUTION 或 EVO",
+    "autogo-work-journal<br/>Commit 前恢复上下文",
+    "trace 检查 / 状态 / Commit",
     "autogo-change-close",
     "从最近仍然必要的 Plan Review",
     "第一条 Phase Item",
@@ -85,6 +89,8 @@ SKILL_WORKFLOW_MARKERS = {
     "autogo-plan-review": (
         "才允许执行第一条 Item",
         "实质调整后必须重新审查",
+        "CREATE | REUSE | NOT_NEEDED",
+        "Spec owner",
     ),
     "autogo-change-implement": (
         "Fast 未创建 Objective、Plan 或 Review",
@@ -96,6 +102,7 @@ SKILL_WORKFLOW_MARKERS = {
         "不因普通失败自动回滚",
         "standalone Review-only",
         "项目状态也完全只读",
+        "SCN-*",
     ),
     "autogo-work-continue": (
         "唯一事实 owner",
@@ -108,6 +115,17 @@ SKILL_WORKFLOW_MARKERS = {
         "Cancelled",
         "原子 Commit",
         "Fast 直接按根合同对账",
+        "validate_delivery_trace.py",
+        "--mode strict",
+    ),
+    "autogo-work-journal": (
+        "记录类型为 `delivery`、`handoff` 或 `cancel`",
+        "Session Review：NO_EVOLUTION",
+        "不回填 Commit hash",
+    ),
+    "autogo-session-review": (
+        "NO_EVOLUTION | OBSERVATION | CANDIDATE | PROPOSAL",
+        "每个 Standard Commit 前",
     ),
     "autogo-investigate": ("独立只读调查", "没有则交付发现"),
     "autogo-deploy": ("普通失败不自动回滚", "真实状态受损"),
@@ -227,12 +245,12 @@ def validate(root: Path) -> list[Issue]:
         f"{AUTOGO_DIR}/templates/documents/adr.md": ("## 背景", "## 决策", "## 影响"),
         f"{AUTOGO_DIR}/templates/documents/bug.md": ("## 现象与影响", "## 根因与促成因素", "## 验证证据"),
         f"{AUTOGO_DIR}/templates/documents/design.md": ("## 上下文与目标", "## 方案与权衡", "## 验证计划"),
-        f"{AUTOGO_DIR}/templates/documents/evolution.md": ("## 证据与出现次数", "## 复杂度变化", "## 回滚"),
-        f"{AUTOGO_DIR}/templates/documents/journal.md": ("## 本次实际完成", "## 当前证据", "## 下一恢复点"),
+        f"{AUTOGO_DIR}/templates/documents/evolution.md": ("Session Review 结果：`PROPOSAL`", "## 证据与出现次数", "## 复杂度变化", "## 回滚"),
+        f"{AUTOGO_DIR}/templates/documents/journal.md": ("记录类型：delivery", "Session Review：NO_EVOLUTION", "## 本次实际完成", "## 当前证据", "## 下一恢复点", "## 预期 Commit subject"),
         f"{AUTOGO_DIR}/templates/documents/operation.md": ("## 执行前检查", "## 恢复方案", "## 证据记录"),
         f"{AUTOGO_DIR}/templates/documents/plan.md": ("## 目标与范围", "## Phase 1：", "- [ ] 1.1 ", "## Phase 3："),
-        f"{AUTOGO_DIR}/templates/documents/review.md": ("## 审查范围", "## 结论", "## 必需的后续行动"),
-        f"{AUTOGO_DIR}/templates/documents/scenario.md": ("## 前置状态", "## 操作步骤", "## 预期结果"),
+        f"{AUTOGO_DIR}/templates/documents/review.md": ("## 审查范围", "## 结论", "## Contract decision", "`CREATE`", "## 必需的后续行动"),
+        f"{AUTOGO_DIR}/templates/documents/scenario.md": ("# SCN-001：", "关联验收：", "## 前置状态", "## 操作步骤", "## 预期结果", "## 自动化入口", "UI：", "API/CLI：", "后台状态："),
         f"{AUTOGO_DIR}/templates/documents/spec.md": ("父 Plan：", "## 验收标准", "AC-001"),
         f"{AUTOGO_DIR}/templates/project/project-context.md": ("### 1. 项目使命与当前阶段", "### 7. 项目特有完成标准"),
     }

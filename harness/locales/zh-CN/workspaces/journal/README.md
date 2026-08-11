@@ -6,7 +6,9 @@
 
 ## 制品与命名
 
-- Journal 默认按日期或稳定工作单元命名，并引用对应 Plan、Spec、Bug 和提交。
+- Journal 默认按日期或稳定工作单元命名，并引用对应 Objective、Plan、Spec 和 Bug；不回填 Commit hash。
+- 记录类型只使用 `delivery`、`handoff` 或 `cancel`。每个 Standard Commit 前必须有当前 Plan 的 `delivery`，Waiting / Cancelled 前分别写 `handoff` / `cancel`。
+- `delivery` 保存 `Session Review：NO_EVOLUTION`，或链接唯一 `EVO-*`。
 - 只记录可复核事实，不复制大段日志或伪造未运行的验证。
 
 ## 生命周期与归档
@@ -15,7 +17,7 @@ Journal 为追加式历史记录；更正时保留原结论及修订原因。
 
 ## 负责的 Skills
 
-`autogo-change-close`、`autogo-work-continue`。
+`autogo-work-journal` 是唯一写 owner；`autogo-change-close` 只读校验，`autogo-work-continue` 读取恢复上下文。
 
 ## INDEX 维护
 

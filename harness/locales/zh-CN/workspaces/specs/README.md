@@ -8,6 +8,7 @@
 
 - 正式制品使用 `SPEC-<编号>.md`，并记录稳定 AC ID。
 - Spec 必须在正文链接唯一父 Plan；没有真实需求时不创建占位 Spec。
+- Plan Review 使用 `CREATE/REUSE` 时，Spec 的父 Plan 必须是当前 Plan；其他 Plan 只能把它作为上层依赖，不能声明为自己的关联 Spec。
 
 ## 生命周期与归档
 

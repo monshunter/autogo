@@ -1,6 +1,10 @@
-# SCENARIO-001：Agent 参考完整样例创建 Spec
+# SCN-001：Agent 参考完整样例创建 Spec
 
 > 这是真实 E2E 场景文档的结构样例。代码测试、fixture 或 mock backend 不能替代运行中系统的 E2E 证据。
+
+状态：`ready`
+
+关联验收：[SPEC-001 AC-003](../specs/SPEC-001.md#验收标准)
 
 ## 用户与系统目标
 
@@ -8,6 +12,8 @@
 
 ## 前置状态
 
+- 角色：已获得项目写入授权的维护者。
+- 用户结果：无需填写模板变量即可获得可验收 Spec。
 - AutoGo 已安装到测试项目。
 - `.autogo/templates/documents/spec.md` 存在且可读。
 - 项目已有 `PROGRESS.md` 和父 Plan。
@@ -22,15 +28,21 @@
 
 ## 预期结果
 
-- 新 Spec 不包含未解析变量或示例项目事实。
-- Spec 通过正文链接明确唯一父 Plan。
-- 每个验收项都可以通过 API 或浏览器行为验证。
-- 没有证据的验收项保持未完成。
+- UI：不适用；本场景不声称浏览器结果。
+- API/CLI：Agent 创建的新 Spec 不包含未解析变量或示例项目事实。
+- 文档状态：Spec 通过正文链接明确唯一父 Plan，每个验收项可通过 API 或浏览器行为验证，没有证据的验收项保持未完成。
+- 后台状态：Progress 只在 Objective 或 Plans Checklist 变化时更新，Index 与正文一致。
+
+## 自动化入口
+
+执行 Harness 安装 acceptance；脚本文件头或输出必须声明 `SCN-001`，不得只凭代码测试宣称本场景通过。
 
 ## 证据
 
-保存 Agent 创建的 Spec 路径、父 Plan diff 和索引 diff；若 Objective 状态或内嵌 Plans Checklist 变化，同时保存 Progress diff。若执行了运行时验收，再记录请求、响应或浏览器截图的可复核引用。
+最新 Evidence 只引用对应 Operation 或 Review：保存 Agent 创建的 Spec 路径、父 Plan diff 和索引 diff；若 Objective 状态或内嵌 Plans Checklist 变化，同时保存 Progress diff。若执行了运行时验收，再引用请求、响应或浏览器截图，不复制原始日志。
 
 ## 清理
 
 测试项目位于隔离的 `temp/`。场景结束后保留用户要求的验收制品；不删除源码仓库或无关项目数据。
+
+失败时恢复隔离测试项目到场景开始前快照；无法证明清理完成时标记 `BLOCKED`，不继续复用污染环境。
