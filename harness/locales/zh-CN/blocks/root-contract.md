@@ -111,8 +111,9 @@ Fast 按以下顺序执行：
 4. 实施最小改动，不创建 Objective、正式 Plan 或正式 Review；
 5. 执行最小充分验证；
 6. 对账授权范围、Diff、结果和未验证项；
-7. 能安全隔离本次文件时创建一个原子 Commit；
-8. 交付简短结果 brief。
+7. 调用 `autogo-work-journal` 写入 `路由：Fast` 的 delivery Journal 并同步 Index；
+8. 能安全隔离本次文件时创建一个原子 Commit；
+9. 交付简短结果 brief。
 
 Fast 可以在当前已授权分支完成。属于已有 Standard Objective 的工作不能拆出后降格为 Fast。
 
@@ -163,10 +164,12 @@ Observe → Understand → Decide → Act → Verify → Reconcile → Close
 
 ```mermaid
 flowchart TD
-  O["读取规则链、Git、Progress 与当前事实"] --> R{"Fast 四项全部成立?"}
+  O["读取规则链、Git 与当前事实"] --> R{"Fast 四项全部成立?"}
   R -->|"是"| F["Fast：最小改动与定向验证"]
   F --> FU{"Fast 条件仍成立?"}
-  FU -->|"是"| FB["对账、原子 Commit、brief"]
+  FU -->|"是"| FR["对账范围、Diff 与验证"]
+  FR --> FJ["autogo-work-journal<br/>Fast delivery"]
+  FJ --> FB["原子 Commit、brief"]
   FU -->|"否"| I
   R -->|"否或未知"| I["autogo-change-intake<br/>Objective / Scope"]
   I --> PW["autogo-plan-write<br/>至少一份正式 Plan"]
@@ -190,8 +193,8 @@ flowchart TD
 
 graph 只拥有跨 Skill 的稳定主干：
 
-- Fast 不创建 Objective、正式 Plan 或正式 Review，也不调用 Standard 的 Intake 或 Close；Fast 条件失效时才从当前 Evidence 升级进入 Standard；
-- `autogo-change-intake`、`autogo-plan-write`、`autogo-plan-review`、`autogo-change-review`、`autogo-session-review`、`autogo-work-journal` 与 `autogo-change-close` 表达 Standard 的固定门禁；
+- Fast 不创建 Objective、正式 Plan、正式 Review 或 Session Review，也不调用 Standard 的 Intake、delivery trace 或 Close；Fast 在 Commit 前直接调用 `autogo-work-journal`，条件失效时才从当前 Evidence 升级进入 Standard；
+- `autogo-change-intake`、`autogo-plan-write`、`autogo-plan-review`、`autogo-change-review`、`autogo-session-review` 与 `autogo-change-close` 表达 Standard 的固定门禁；`autogo-work-journal` 是 Fast / Standard 共用能力，在 Standard 主干中位于 Session Review 之后；
 - `autogo-investigate`、Spec、Design、Implement、TDD、Env、E2E 与 Deploy 系列根据各 Skill 的 frontmatter `description` 和当前事实按需调用，graph 不复制其细分触发条件；
 - `autogo-instruction-resolve`、`autogo-work-continue`、Harness 初始化/校验、`autogo-rally`、`autogo-doc-index`、Bug Report 与 Harness Evolution 是入口、恢复或旁路能力，不得绕过固定门禁或改变状态 owner；
 - 任一普通失败都 Reconcile 到对应 owner，并从最近仍然必要的 Plan Review、执行、Change Review 或部署验证门禁重入；真实状态受损或继续会扩大影响时才止损或恢复。

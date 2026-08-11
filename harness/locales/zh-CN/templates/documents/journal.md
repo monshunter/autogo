@@ -1,8 +1,10 @@
 # 2026-08-08 交付日志：中文参考模板改造
 
-> 这是工作日志样例。真实日志只记录本轮已经发生且可以复核的事实。
+> 这是 Standard delivery 样例。Fast 使用相同公共章节，写入 `路由：Fast`，并省略 Objective、Plan 与 Session Review。真实日志只记录本轮已经发生且可以复核的事实。
 
 记录类型：delivery
+
+路由：Standard
 
 Objective：`OBJ-001`
 

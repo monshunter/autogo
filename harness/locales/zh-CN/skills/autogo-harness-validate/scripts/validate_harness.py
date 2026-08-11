@@ -59,6 +59,7 @@ ROOT_WORKFLOW_MARKERS = (
     "Reconcile 到对应 owner",
     "autogo-deploy<br/>预检 / Human Gate / 部署后验证",
     "autogo-session-review<br/>NO_EVOLUTION 或 EVO",
+    "autogo-work-journal<br/>Fast delivery",
     "autogo-work-journal<br/>Commit 前恢复上下文",
     "trace 检查 / 状态 / Commit",
     "autogo-change-close",
@@ -93,9 +94,9 @@ SKILL_WORKFLOW_MARKERS = {
         "Spec owner",
     ),
     "autogo-change-implement": (
-        "Fast 未创建 Objective、Plan 或 Review",
+        "Fast 未创建 Objective、Plan、Review 或 Session Review",
         "Standard 的 Progress 与正式制品事实一致",
-        "Fast 默认不创建任何生命周期制品",
+        "Fast 与 Standard 的 Journal",
     ),
     "autogo-change-review": (
         "进入 Reconcile",
@@ -120,6 +121,8 @@ SKILL_WORKFLOW_MARKERS = {
     ),
     "autogo-work-journal": (
         "记录类型为 `delivery`、`handoff` 或 `cancel`",
+        "路由：Fast | Standard",
+        "Fast 不创建或要求 Objective、Plan、Review、Session Review 或 delivery trace",
         "Session Review：NO_EVOLUTION",
         "不回填 Commit hash",
     ),
@@ -246,7 +249,7 @@ def validate(root: Path) -> list[Issue]:
         f"{AUTOGO_DIR}/templates/documents/bug.md": ("## 现象与影响", "## 根因与促成因素", "## 验证证据"),
         f"{AUTOGO_DIR}/templates/documents/design.md": ("## 上下文与目标", "## 方案与权衡", "## 验证计划"),
         f"{AUTOGO_DIR}/templates/documents/evolution.md": ("Session Review 结果：`PROPOSAL`", "## 证据与出现次数", "## 复杂度变化", "## 回滚"),
-        f"{AUTOGO_DIR}/templates/documents/journal.md": ("记录类型：delivery", "Session Review：NO_EVOLUTION", "## 本次实际完成", "## 当前证据", "## 下一恢复点", "## 预期 Commit subject"),
+        f"{AUTOGO_DIR}/templates/documents/journal.md": ("记录类型：delivery", "路由：Standard", "Fast 使用相同公共章节", "Session Review：NO_EVOLUTION", "## 本次实际完成", "## 当前证据", "## 下一恢复点", "## 预期 Commit subject"),
         f"{AUTOGO_DIR}/templates/documents/operation.md": ("## 执行前检查", "## 恢复方案", "## 证据记录"),
         f"{AUTOGO_DIR}/templates/documents/plan.md": ("## 目标与范围", "## Phase 1：", "- [ ] 1.1 ", "## Phase 3："),
         f"{AUTOGO_DIR}/templates/documents/review.md": ("## 审查范围", "## 结论", "## Contract decision", "`CREATE`", "## 必需的后续行动"),

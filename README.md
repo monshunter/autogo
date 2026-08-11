@@ -238,7 +238,7 @@ AutoGo 分别保存：
 Harness 先根据当前 Evidence 选择 Fast 或 Standard：
 
 ```text
-Fast：规则与工作树 → 最小改动 → 定向验证 → 对账 → 原子 Commit → brief
+Fast：规则与工作树 → 最小改动 → 定向验证 → 对账 → Journal → 原子 Commit → brief
 
 Standard：规则与事实 → 语义分支 → Objective + 正式 Plan
         → Plan Review → 所需 Skills → 验证 → Change Review
@@ -246,9 +246,9 @@ Standard：规则与事实 → 语义分支 → Objective + 正式 Plan
         → 下一 Plan → Objective 完成
 ```
 
-Fast 只在目标明确、影响局部、改动可逆、结果可验四项都成立时使用，不创建 Objective、正式 Plan 或正式 Review；任一条件失效立即升级 Standard。Standard 的每个交付增量都有正式 Plan，并在第一条 Phase Item 前通过 Plan Review。
+Fast 只在目标明确、影响局部、改动可逆、结果可验四项都成立时使用，不创建 Objective、正式 Plan、正式 Review 或 Session Review，但仍在 Commit 前通过 `autogo-work-journal` 保存短恢复摘要；任一条件失效立即升级 Standard。Standard 的每个交付增量都有正式 Plan，并在第一条 Phase Item 前通过 Plan Review。
 
-根合同同时保留 `Observe → Understand → Decide → Act → Verify → Reconcile → Close` 内层工程循环和精简 Skill graph。graph 只表达 Standard 固定门禁、按 description 选择的能力分组、部署顺序和失败回流；Investigation、Spec、Design、TDD、Env、E2E、Deploy 等具体使用条件仍由各 Skill 的 frontmatter `description` 拥有。
+根合同同时保留 `Observe → Understand → Decide → Act → Verify → Reconcile → Close` 内层工程循环和精简 Skill graph。graph 表达 Fast 的 Journal 收口与升级边界、Standard 固定门禁、按 description 选择的能力分组、部署顺序和失败回流；Investigation、Spec、Design、TDD、Env、E2E、Deploy 等具体使用条件仍由各 Skill 的 frontmatter `description` 拥有。
 
 显式调用恢复或演进能力时使用完整名称 `autogo-work-continue` 与 `autogo-harness-evolve`。`autogo-rally` 通常由 Agent 在无证据停滞时自主触发，用户也可以用“加油”“别摆烂”“继续想办法”等自然语言触发。AutoGo 不生成无前缀别名。
 
@@ -279,7 +279,7 @@ WORKGRAPH.yaml
 
 | 路由 | 准入与固定制品 |
 |---|---|
-| Fast | 明确、局部、可逆、可验全部成立；不创建 Objective、Plan、Review，只保留最小验证与 brief |
+| Fast | 明确、局部、可逆、可验全部成立；不创建 Objective、Plan、Review、Session Review 或 delivery trace，Commit 前写 Journal |
 | Standard | Fast 任一条件为否或未知；使用语义分支、Objective、正式 Plan、Plan Review、Change Review、Session Review、Journal、delivery trace、Evidence、Reconcile 和必要 Human Gate |
 
 Progress 只记录最上层的 Objective 区块与内嵌 Plans Checklist，不使用表格或独立 Plans 章节，也不复制正式 Plan 的 Phase 和 Item。Agent 在新目标出现、Plan 开始、Plan 完成以及 Plans 新增/拆分/调整时更新它；Objective 始终按 Checklist 汇总。
@@ -308,7 +308,7 @@ autogo-rally
 其中：
 
 - Review 型 Skill 默认只读；
-- 每个 Standard Commit 前由 `autogo-session-review` 给出四态结果，再由 `autogo-work-journal` 保存恢复摘要；`autogo-change-close` 运行只读 trace 后才提交；
+- Fast 与 Standard 都在 Commit 前由 `autogo-work-journal` 保存恢复摘要；Standard 先由 `autogo-session-review` 给出四态结果，再由 `autogo-change-close` 运行只读 trace 后提交；
 - `autogo-harness-init` 负责安装后的项目理解和按需初始化，不负责安装 Harness；
 - `autogo-harness-evolve` 默认生成 Proposal，不能自行削弱风险、证据或 Human Gate 约束；
 - `autogo-rally` 只在排除真实 Blocker 后恢复到下一项最小可验证行动，不拥有风险、路由或完成判断权限；

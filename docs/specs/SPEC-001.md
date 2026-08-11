@@ -2,6 +2,8 @@
 
 父 Plan：[PLAN-005：建立可验证的 Standard 交付闭环](../plans/PLAN-005.md)
 
+状态：Fast Journal 边界已由 [SPEC-002](SPEC-002.md) 取代；本文定义的 Standard delivery trace 合同继续有效。
+
 ## 背景与目标
 
 Askme 的真实全量交付证明，Standard 可以完成实现、运行与多轮 Review，却仍遗漏 Plan-owned capability Spec、Scenario、Session Review 和 Journal。目标是让这些知识 owner 进入 Commit 前主干，并由只读 trace 校验阻止新的活动 Plan 静默缺失，同时不伪造历史制品。

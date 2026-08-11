@@ -175,11 +175,11 @@ func TestDeliveryTraceStrictFixtures(t *testing.T) {
 	}
 }
 
-func TestDeliveryTraceAuditAllowsFastWithoutLifecycleDocuments(t *testing.T) {
+func TestDeliveryTraceAuditIgnoresWorkWithoutStandardPlans(t *testing.T) {
 	root := t.TempDir()
 	output, err := runDeliveryTrace(t, root, "audit", false)
 	if err != nil {
-		t.Fatalf("empty Fast-style audit failed: %v\n%s", err, output)
+		t.Fatalf("empty non-Standard audit failed: %v\n%s", err, output)
 	}
 	if !strings.Contains(output, "delivery trace: 0 errors, 0 warnings, 0 plans") {
 		t.Fatalf("unexpected empty audit output:\n%s", output)

@@ -6,9 +6,9 @@
 
 ## 制品与命名
 
-- Journal 默认按日期或稳定工作单元命名，并引用对应 Objective、Plan、Spec 和 Bug；不回填 Commit hash。
-- 记录类型只使用 `delivery`、`handoff` 或 `cancel`。每个 Standard Commit 前必须有当前 Plan 的 `delivery`，Waiting / Cancelled 前分别写 `handoff` / `cancel`。
-- `delivery` 保存 `Session Review：NO_EVOLUTION`，或链接唯一 `EVO-*`。
+- Journal 默认按日期或稳定工作单元命名，声明 `路由：Fast | Standard`，并只引用该路由实际存在的 Objective、Plan、Spec 或 Bug；不回填 Commit hash。
+- 记录类型只使用 `delivery`、`handoff` 或 `cancel`。每个 Fast / Standard Commit 前必须有当前工作单元的 `delivery`，Waiting / Cancelled 前分别写 `handoff` / `cancel`。
+- Fast `delivery` 不要求 Objective、Plan 或 Session Review；Standard `delivery` 保存 `Session Review：NO_EVOLUTION`，或链接唯一 `EVO-*`。
 - 只记录可复核事实，不复制大段日志或伪造未运行的验证。
 
 ## 生命周期与归档

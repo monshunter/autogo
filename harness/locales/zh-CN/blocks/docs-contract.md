@@ -18,4 +18,4 @@
 12. Plan 与 Checklist 不拆分。需要关联 Spec 时只在对应 Phase 保留简短链接；Plan 不保存实现过程、验证记录或额外状态。Item 实际完成后才可打勾。Standard 的正式 Plan 新建或实质调整后必须在第一条 Item 前通过 Plan Review。
 13. Review 必须绑定被审制品 ID 和 revision，使用 `PASS`、`PASS_WITH_NOTES`、`FAIL`、`BLOCKED`。Review PASS 只表示制品可进入下一阶段，不替代交付验收，也不直接勾选 Progress 中的 Plan；`FAIL` 返回对应 owner Reconcile、修复、验证并重新 Review。
 14. 每个 Standard Plan Review 记录 `CREATE | REUSE | NOT_NEEDED` Contract decision；真实浏览器、跨组件 smoke、from-zero/restart 或部署后 E2E 的 Plan Item 在运行前链接 `SCN-*`。
-15. 每个 Standard Commit 前先完成四态 Session Review，再由 `autogo-work-journal` 写入 `delivery` 与 `NO_EVOLUTION` 或 `EVO-*`；Waiting / Cancelled 分别使用 `handoff` / `cancel`。
+15. Fast 与 Standard 都在 Commit 前由 `autogo-work-journal` 写入带路由的 `delivery`；Fast 不依赖 Objective、Plan 或 Session Review，Standard 先完成四态 Session Review 并写入 `NO_EVOLUTION` 或 `EVO-*`；Waiting / Cancelled 分别使用 `handoff` / `cancel`。

@@ -44,7 +44,7 @@ AutoGo 不负责：
 - 提供项目根 `./harness`、`.harness/` 或其他常驻 Runtime；
 - 提供 Work、Doc、Component 或 Progress CRUD；
 - 在安装阶段创建真实 Objective、Plan、Spec、Bug、Review 或业务组件治理文件；
-- 强制 Fast 或只读请求创建 Objective、Plan、Review 等持久制品；
+- 强制 Fast 创建 Objective、Plan、Review、Session Review 或 delivery trace，或强制只读请求创建任何持久制品；
 - 自动执行生产部署、数据删除、Secret、权限或其他高风险副作用；
 - 替代 Git、CI、测试框架、Issue Tracker 或项目管理平台；
 - 支持 Codex、Claude Code 之外的 Agent；
@@ -492,13 +492,13 @@ Standard 的每个 Plan 都使用一份 Markdown Checklist：
 Fast = 明确 AND 局部 AND 可逆 AND 可验
 ```
 
-Fast 四项都必须有当前 Evidence。Fast 不创建 Objective、正式 Plan 或正式 Review，执行最小改动、定向验证、对账、原子 Commit 和 brief；任一条件失效立即升级 Standard。
+Fast 四项都必须有当前 Evidence。Fast 不创建 Objective、正式 Plan、正式 Review 或 Session Review，也不运行 Standard delivery trace；执行最小改动、定向验证和对账后，由 `autogo-work-journal` 写入 `路由：Fast` 的 delivery，再执行原子 Commit 和 brief。任一条件失效立即升级 Standard。
 
 Standard 是 Fast 任一条件为否或未知时的持久化路由。第一次写入前建立或确认语义分支，Intake 立即创建 Objective 和至少一份正式 Plan，Plan Review 在第一条 Phase Item 前通过；实现后必须 Change Review，`FAIL` 进入 Reconcile。Change Review 通过后，每个 Plan Commit 前必须依次完成 Session Review、Journal 和 strict delivery trace；再关闭 Plan、原子提交并自动推进同一 Objective 的下一 Plan。
 
 `CREATE/REUSE` 必须链接当前 Plan 唯一拥有的 capability Spec，`NOT_NEEDED` 必须说明具体理由。真实浏览器、跨组件 smoke、from-zero/restart 或部署后 E2E 在运行前必须由 Plan Item 链接稳定 `SCN-*`；Scenario 保存可复用步骤和预期，Operation/Review 保存当前 revision Evidence。delivery trace 对新活动 Plan fail closed，对历史已完成 Plan只报告 audit warning，不回填伪造制品。
 
-根治理区块使用 `Observe → Understand → Decide → Act → Verify → Reconcile → Close` 作为每个 Phase Item、修复和恢复动作的内层工程循环，并维护一张精简 Skill graph。graph 只表达 Fast 升级边界、Standard 固定门禁、能力分组、部署顺序、失败回流和多 Plan 推进，不复制各 Skill 的细分触发条件。
+根治理区块使用 `Observe → Understand → Decide → Act → Verify → Reconcile → Close` 作为每个 Phase Item、修复和恢复动作的内层工程循环，并维护一张精简 Skill graph。graph 表达 Fast 的 Journal 收口与升级边界、Standard 固定门禁、能力分组、部署顺序、失败回流和多 Plan 推进，不复制各 Skill 的细分触发条件。
 
 Standard 不使用风险分数或等级，直接从实际信号选择控制：目标未知时调查，跨组件/公共契约/数据语义时做系统与兼容验证，并发容量时验证阈值和恢复，外部依赖时检查超时幂等与降级，Secret/权限时安全审查，生产/破坏性/计费/公开影响时准备 Diff、备份、止损、回滚和 Human Gate，普通局部风险使用定向测试。
 
@@ -692,7 +692,7 @@ AutoGo 交付满足以下条件才算完成：
 
 ### 14.4 Harness 行为
 
-- AC-HAR-001：根治理区块覆盖 Trigger、Fast / Standard、内层工程循环、Standard Skill graph、Objective / 正式 Plan、Plan Review、Change Review、Session Review、Journal、delivery trace、Evidence、Reconcile、Human Gate、Waiting、Cancelled 和完成定义。
+- AC-HAR-001：根治理区块覆盖 Trigger、Fast / Standard、内层工程循环、Skill graph、Objective / 正式 Plan、Plan Review、Change Review、Session Review、Journal、delivery trace、Evidence、Reconcile、Human Gate、Waiting、Cancelled 和完成定义。
 - AC-HAR-002：Progress 只包含规则、格式样例和 Objective 区域，不包含独立 Plans/Specs/Blockers/Evidence 章节。
 - AC-HAR-003：正式 Plan 使用单文件 Phase Checklist，不保存执行过程、Evidence 或额外状态。
 - AC-HAR-004：Skill frontmatter 只包含匹配目录名的 `name` 和 `description`。
@@ -702,6 +702,7 @@ AutoGo 交付满足以下条件才算完成：
 - AC-HAR-008：共同资源和全部 Skill 不包含会影响路由的历史风险等级，也不允许“Standard 可无正式 Plan”或普通失败自动回滚语义。
 - AC-HAR-009：Codex `AGENTS.md` 与 Claude Code `CLAUDE.md` 从同一 ROOT-CONTRACT 渲染，除 Host Adapter token 外正文一致。
 - AC-HAR-010：delivery trace 对新活动 Plan 缺少 Contract decision、Spec owner、`SCN-*`、Journal 或 Session Review 时 fail closed；历史已完成 Plan 只返回 audit warning。
+- AC-HAR-011：Fast 与 Standard 都在 Commit 前调用 `autogo-work-journal`；Fast Journal 不依赖 Objective、Plan、Review、Session Review 或 Standard delivery trace。
 
 ### 14.5 综合验证
 

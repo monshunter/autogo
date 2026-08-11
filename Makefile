@@ -127,6 +127,7 @@ acceptance: prepare-temp
 	cd "$(TEMP_DIR)" && grep -q 'Observe → Understand → Decide → Act → Verify → Reconcile → Close' codex-project/AGENTS.md && grep -q 'Observe → Understand → Decide → Act → Verify → Reconcile → Close' claude-project/CLAUDE.md
 	cd "$(TEMP_DIR)" && grep -q 'autogo-plan-write<br/>至少一份正式 Plan' codex-project/AGENTS.md && grep -q 'autogo-deploy<br/>预检 / Human Gate / 部署后验证' claude-project/CLAUDE.md
 	cd "$(TEMP_DIR)" && grep -q 'autogo-session-review<br/>NO_EVOLUTION 或 EVO' codex-project/AGENTS.md && grep -q 'autogo-work-journal<br/>Commit 前恢复上下文' claude-project/CLAUDE.md
+	cd "$(TEMP_DIR)" && grep -q 'autogo-work-journal<br/>Fast delivery' codex-project/AGENTS.md && grep -q 'Fast 在 Commit 前直接调用 `autogo-work-journal`' claude-project/CLAUDE.md
 	cd "$(TEMP_DIR)" && grep -q '不创建 Objective、正式 Plan 或正式 Review' codex-project/AGENTS.md && grep -q '第一条 Phase Item 执行前通过 Plan Review' claude-project/CLAUDE.md
 	cd "$(TEMP_DIR)" && grep -q '实现和定向验证后的 Change Review' codex-project/AGENTS.md && grep -q '普通失败不自动回滚' claude-project/CLAUDE.md
 	cd "$(TEMP_DIR)" && grep -q '`Waiting` 时 Objective 保持 `正在处理`' codex-project/AGENTS.md && grep -q '`Cancelled` 时先在 Journal 记录取消' claude-project/CLAUDE.md
@@ -142,6 +143,8 @@ acceptance: prepare-temp
 	cd "$(TEMP_DIR)" && grep -q 'Fast 也不调用本 Skill' codex-project/.agents/skills/autogo-change-intake/SKILL.md && grep -q '至少一份正式 Plan' claude-project/.claude/skills/autogo-change-intake/SKILL.md
 	cd "$(TEMP_DIR)" && grep -q '不能把正式 Plan 视为可选' codex-project/.agents/skills/autogo-plan-write/SKILL.md && grep -q '才允许执行第一条 Item' claude-project/.claude/skills/autogo-plan-review/SKILL.md
 	cd "$(TEMP_DIR)" && grep -q 'CREATE | REUSE | NOT_NEEDED' codex-project/.agents/skills/autogo-plan-review/SKILL.md && grep -q 'Session Review：NO_EVOLUTION' claude-project/.claude/skills/autogo-work-journal/SKILL.md
+	cd "$(TEMP_DIR)" && grep -q '路由：Fast | Standard' codex-project/.agents/skills/autogo-work-journal/SKILL.md && grep -q 'Fast 不创建或要求 Objective、Plan、Review、Session Review 或 delivery trace' claude-project/.claude/skills/autogo-work-journal/SKILL.md
+	cd "$(TEMP_DIR)" && ! grep -q 'Fast 默认不调用' codex-project/.agents/skills/autogo-work-journal/SKILL.md && ! grep -q 'Fast 默认不调用' claude-project/.claude/skills/autogo-work-journal/SKILL.md
 	cd "$(TEMP_DIR)" && grep -q '不因普通失败自动回滚' codex-project/.agents/skills/autogo-change-review/SKILL.md && grep -q '存在下一 Plan 时立即继续' claude-project/.claude/skills/autogo-work-continue/SKILL.md
 	cd "$(TEMP_DIR)" && if command -v python3 >/dev/null 2>&1; then python3 codex-project/.agents/skills/autogo-change-close/scripts/validate_delivery_trace.py --help >/dev/null && python3 claude-project/.claude/skills/autogo-change-close/scripts/validate_delivery_trace.py --help >/dev/null; fi
 	cd "$(TEMP_DIR)" && for dir in codex-project/.agents/skills/*; do name="$${dir##*/}"; case "$$name" in autogo-*) ;; *) exit 1 ;; esac; grep -q "^name: $$name$$" "$$dir/SKILL.md"; done

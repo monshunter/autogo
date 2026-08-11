@@ -65,3 +65,11 @@ Status: 已完成
 Plans:
 - [x] [PLAN-005：建立可验证的 Standard 交付闭环](docs/plans/PLAN-005.md)
 ---
+
+---
+ID: OBJ-006
+Objective: 修正 Journal 为 Fast 与 Standard 共用的交付摘要能力，并保持两种路由的制品边界
+Status: 已完成
+Plans:
+- [x] [PLAN-006：统一 Fast 与 Standard 的 Journal 合同](docs/plans/PLAN-006.md)
+---
