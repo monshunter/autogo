@@ -17,9 +17,14 @@
 
 有条件通过。模板正文方向符合目标，但在安装验收完成前不能宣布交付闭环。
 
-## Contract decision
+## Spec/Design decision matrix
 
-`CREATE`。本 Plan 新增参考样例的公开结构和安装验收语义，使用当前 Plan 唯一拥有的 [SPEC-001](../specs/SPEC-001.md)；其他 Plan 可以引用该规范，但不能把它声明为自己的关联 Spec。
+| Type | Boundary ID | Decision | Target | Reason |
+|---|---|---|---|---|
+| Spec | `harness-reference-documents` | `UPDATE` | [SPEC-001](../specs/SPEC-001.md) | 现有行为 owner 仍正确，本次扩展安装验收语义 |
+| Design | `harness-reference-documents` | `REFERENCE` | [DESIGN-001](../architecture/DESIGN-001.md) | 现有资源组织和分发设计已完整支撑本次变更 |
+
+四态只使用 `CREATE | UPDATE | REFERENCE | NOT_NEEDED`；`UPDATE` 为默认，只有新的独立边界才使用 `CREATE`。
 
 ## 发现
 
@@ -29,7 +34,7 @@
 
 - 所有文档样例使用中文标题和说明。
 - 样例包含具体事实、取舍、失败处理和验证方式。
-- Plan 与 Spec 通过正文链接和表格保持父子关系。
+- Plan Review 与长期 Spec/Design 通过决策矩阵保持可追溯关系。
 
 ### 需要修正
 

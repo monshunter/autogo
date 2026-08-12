@@ -284,7 +284,7 @@ WORKGRAPH.yaml
 
 Progress 只记录最上层的 Objective 区块与内嵌 Plans Checklist，不使用表格或独立 Plans 章节，也不复制正式 Plan 的 Phase 和 Item。Agent 在新目标出现、Plan 开始、Plan 完成以及 Plans 新增/拆分/调整时更新它；Objective 始终按 Checklist 汇总。
 
-Standard Intake 后立即创建至少一份正式 Plan。每份 Plan 只是一份按 Phase 组织的 Markdown Checklist：Phase 是边界清楚的小目标，Item 是可一次领取和完成的原子任务。Plan 与 Checklist 不拆分，Item 不展开实现过程，Plan 不保存执行过程、验证记录或额外状态。新建或实质调整的 Plan 必须在第一条 Item 前通过 Plan Review，并记录 `CREATE | REUSE | NOT_NEEDED` Contract decision。真实浏览器、跨组件 smoke、from-zero/restart 或部署后 E2E 的 Item 在运行前链接稳定 `SCN-*`。
+Standard Intake 后立即创建至少一份正式 Plan。每份 Plan 只是一份按 Phase 组织的 Markdown Checklist：Phase 是边界清楚的小目标，Item 是可一次领取和完成的原子任务。Plan 与 Checklist 不拆分，Item 不展开实现过程，Plan 不保存执行过程、验证记录或额外状态。新建或实质调整的 Plan 必须在第一条 Item 前通过 Plan Review，并对 Spec/Design 分别记录 `CREATE | UPDATE | REFERENCE | NOT_NEEDED` 决策矩阵；Plan 只拥有本次决策与变更，长期制品由稳定 `Boundary ID` 标识。真实浏览器、跨组件 smoke、from-zero/restart 或部署后 E2E 的 Item 在运行前链接稳定 `SCN-*`。
 
 前端功能、页面交互、视觉、响应式、浏览器兼容或真实用户旅程需要用户界面 Evidence 时，`autogo-e2e-run` 会自主解析当前 Agent 的交互能力：纯 Web 使用专用浏览器控制，依赖现有登录标签页或 profile 时使用外部浏览器控制，桌面或跨应用步骤才增加桌面 UI 控制。用户显式指定 Chrome、Browser、Computer Use 或等价能力时不可静默替换；能力、授权、认证或环境不足时返回 `BLOCKED`，不会用单元测试或静态截图冒充真实 E2E。
 

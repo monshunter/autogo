@@ -354,7 +354,9 @@ func TestProgressTracksOnlyObjectivesAndPlans(t *testing.T) {
 		"autogo-session-review<br/>NO_EVOLUTION 或 EVO",
 		"autogo-work-journal<br/>Fast delivery",
 		"autogo-work-journal<br/>Commit 前恢复上下文",
-		"CREATE | REUSE | NOT_NEEDED",
+		"CREATE | UPDATE | REFERENCE | NOT_NEEDED",
+		"Type | Boundary ID | Decision | Target | Reason",
+		"同类型每个 Boundary 最多一个 active owner",
 		"SCN-*",
 		"autogo-change-close",
 		"从最近仍然必要的 Plan Review",
@@ -439,14 +441,15 @@ func TestProgressTracksOnlyObjectivesAndPlans(t *testing.T) {
 	}
 	assertAssetContains(
 		"templates/documents/spec.md",
-		"父 Plan：", "AC-001", "## 验收证据",
+		"Boundary ID：", "Owner boundary：", "Status：active", "Created by Plan：", "AC-001", "## 验收证据",
 	)
-	assertAssetContains("templates/documents/review.md", "## Contract decision", "`CREATE`")
+	assertAssetContains("templates/documents/design.md", "Boundary ID：", "Owner boundary：", "Status：active", "Created by Plan：")
+	assertAssetContains("templates/documents/review.md", "## Spec/Design decision matrix", "Type | Boundary ID | Decision | Target | Reason", "CREATE | UPDATE | REFERENCE | NOT_NEEDED")
 	assertAssetContains("templates/documents/scenario.md", "# SCN-001：", "关联验收：", "## 交互能力", "显式工具约束：", "## 自动化入口", "后台状态：")
 	assertAssetContains("templates/documents/journal.md", "记录类型：delivery", "路由：Standard", "Fast 使用相同公共章节", "Session Review：NO_EVOLUTION", "## 预期 Commit subject")
 	assertAssetContains(
 		"skills/autogo-harness-validate/scripts/validate_harness.py",
-		"ROOT_WORKFLOW_MARKERS", "SKILL_WORKFLOW_MARKERS", "ROOT_RETIRED_RISK", "REFERENCE_EXAMPLE",
+		"ROOT_WORKFLOW_MARKERS", "DOCS_WORKFLOW_MARKERS", "SKILL_WORKFLOW_MARKERS", "ROOT_RETIRED_RISK", "REFERENCE_EXAMPLE",
 	)
 
 	for _, skill := range []string{
@@ -474,7 +477,11 @@ func TestProgressTracksOnlyObjectivesAndPlans(t *testing.T) {
 	}
 	assertAssetContains("skills/autogo-change-intake/SKILL.md", "Fast 也不调用本 Skill", "至少一份正式 Plan", "第一条 Phase Item")
 	assertAssetContains("skills/autogo-plan-write/SKILL.md", "不能把正式 Plan 视为可选", "## Phase N：标题", "Review 通过前不执行第一条 Item")
-	assertAssetContains("skills/autogo-plan-review/SKILL.md", "才允许执行第一条 Item", "实质调整后必须重新审查", "CREATE | REUSE | NOT_NEEDED", "Spec owner")
+	assertAssetContains("skills/autogo-plan-review/SKILL.md", "才允许执行第一条 Item", "实质调整后必须重新审查", "CREATE | UPDATE | REFERENCE | NOT_NEEDED", "Boundary ID", "默认使用 `UPDATE`")
+	assertAssetContains("skills/autogo-spec-write/SKILL.md", "Boundary ID", "Created by Plan", "REFERENCE", "同一个 `Boundary ID` 最多一份 active Spec")
+	assertAssetContains("skills/autogo-spec-review/SKILL.md", "CREATE | UPDATE | REFERENCE | NOT_NEEDED", "active/superseded", "同类型 active 唯一性")
+	assertAssetContains("skills/autogo-solution-design/SKILL.md", "CREATE | UPDATE | REFERENCE | NOT_NEEDED", "Boundary ID", "Plan 不成为长期 Design owner")
+	assertAssetContains("skills/autogo-design-review/SKILL.md", "CREATE | UPDATE | REFERENCE | NOT_NEEDED", "active/superseded", "同类型 active 唯一性")
 	assertAssetContains("skills/autogo-change-implement/SKILL.md", "Fast 未创建 Objective、Plan、Review 或 Session Review", "Standard 的 Progress 与正式制品事实一致", "Fast 与 Standard 的 Journal")
 	assertAssetContains("skills/autogo-tdd/SKILL.md", "Red/Green", "Fast 只保留测试 Evidence")
 	assertAssetContains("skills/autogo-change-review/SKILL.md", "进入 Reconcile", "不因普通失败自动回滚", "standalone Review-only", "项目状态也完全只读", "SCN-*", "实际交互能力", "显式工具约束")
@@ -486,7 +493,7 @@ func TestProgressTracksOnlyObjectivesAndPlans(t *testing.T) {
 		t.Error("work-journal still excludes Fast")
 	}
 	assertAssetContains("skills/autogo-change-close/SKILL.md", "Waiting", "Cancelled", "下一未完成 Plan", "原子 Commit", "Fast 直接按根合同对账", "validate_delivery_trace.py", "--mode strict")
-	assertAssetContains("skills/autogo-change-close/scripts/validate_delivery_trace.py", "CONTRACT_DECISION_MISSING", "SPEC_OWNER_MISMATCH", "SCENARIO_LINK_MISSING", "JOURNAL_DELIVERY_MISSING", "SESSION_REVIEW_MISSING")
+	assertAssetContains("skills/autogo-change-close/scripts/validate_delivery_trace.py", "DECISION_MATRIX_MISSING", "UPDATE_DIFF_MISMATCH", "ACTIVE_OWNER_DUPLICATE", "SUPERSEDED_TARGET_INVALID", "SCENARIO_LINK_MISSING", "JOURNAL_DELIVERY_MISSING", "SESSION_REVIEW_MISSING")
 	assertAssetContains("skills/autogo-deploy/SKILL.md", "普通失败不自动回滚", "真实状态受损")
 
 	closeSteps := strings.SplitN(assets["skills/autogo-change-close/SKILL.md"], "## 执行步骤", 2)

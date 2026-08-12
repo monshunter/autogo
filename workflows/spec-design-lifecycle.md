@@ -1,5 +1,13 @@
 # Spec 与 Design 生命周期 workflow
 
+Boundary ID：`spec-design-lifecycle`
+
+Owner boundary：Standard 变更中 Spec/Design 长期身份、四态决策、渐进迁移和关闭校验
+
+Status：active
+
+Created by Plan：[PLAN-008：定义 Spec 与 Design 生命周期 workflow](../docs/plans/PLAN-008.md)
+
 ## 1. 目标
 
 在每个 Standard 项目变更中，先识别长期行为与架构事实的唯一 owner，再分别决定 Spec 和 Design 应当创建、更新、只引用或不需要，避免把新边界错误写进旧文档，也避免为同一边界重复创建文档。

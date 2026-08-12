@@ -134,7 +134,7 @@ acceptance: prepare-temp
 	cd "$(TEMP_DIR)" && ! grep -R -E -q '(^|[^[:alnum:]_])R[0-3]([^[:alnum:]_]|$$)' codex-project/AGENTS.md codex-project/.agents/skills claude-project/CLAUDE.md claude-project/.claude/skills
 	cd "$(TEMP_DIR)" && grep -q '^## Phase 1：' codex-project/.autogo/templates/documents/plan.md && grep -q '^- \[ \] 1.1 ' claude-project/.autogo/templates/documents/plan.md
 	cd "$(TEMP_DIR)" && ! grep -E -q 'PLAN-ITEM|Evidence|恢复点|Checkpoint|Done When|失败处理|逐项回滚' codex-project/.autogo/templates/documents/plan.md && ! grep -E -q 'PLAN-ITEM|Evidence|恢复点|Checkpoint|Done When|失败处理|逐项回滚' claude-project/.autogo/templates/documents/plan.md
-	cd "$(TEMP_DIR)" && grep -q '^父 Plan：' codex-project/.autogo/templates/documents/spec.md && grep -q '^父 Plan：' claude-project/.autogo/templates/documents/spec.md
+	cd "$(TEMP_DIR)" && grep -q '^Boundary ID：' codex-project/.autogo/templates/documents/spec.md && grep -q '^Created by Plan：' claude-project/.autogo/templates/documents/spec.md
 	cd "$(TEMP_DIR)" && test -z "$$(find codex-project/.autogo/templates claude-project/.autogo/templates -type f -name '*.tmpl' -print -quit)"
 	cd "$(TEMP_DIR)" && ! grep -R -E -q '\{\{[^{}]+\}\}' codex-project/.autogo/templates claude-project/.autogo/templates
 	cd "$(TEMP_DIR)" && ! grep -R -l '^---$$' codex-project/.autogo/templates claude-project/.autogo/templates
@@ -142,7 +142,7 @@ acceptance: prepare-temp
 	cd "$(TEMP_DIR)" && grep -q '勾选为 `\[x\]`' codex-project/.agents/skills/autogo-change-close/SKILL.md && grep -q '勾选为 `\[x\]`' claude-project/.claude/skills/autogo-change-close/SKILL.md
 	cd "$(TEMP_DIR)" && grep -q 'Fast 也不调用本 Skill' codex-project/.agents/skills/autogo-change-intake/SKILL.md && grep -q '至少一份正式 Plan' claude-project/.claude/skills/autogo-change-intake/SKILL.md
 	cd "$(TEMP_DIR)" && grep -q '不能把正式 Plan 视为可选' codex-project/.agents/skills/autogo-plan-write/SKILL.md && grep -q '才允许执行第一条 Item' claude-project/.claude/skills/autogo-plan-review/SKILL.md
-	cd "$(TEMP_DIR)" && grep -q 'CREATE | REUSE | NOT_NEEDED' codex-project/.agents/skills/autogo-plan-review/SKILL.md && grep -q 'Session Review：NO_EVOLUTION' claude-project/.claude/skills/autogo-work-journal/SKILL.md
+	cd "$(TEMP_DIR)" && grep -q 'CREATE | UPDATE | REFERENCE | NOT_NEEDED' codex-project/.agents/skills/autogo-plan-review/SKILL.md && grep -q 'Spec/Design decision matrix' claude-project/.claude/skills/autogo-change-close/SKILL.md && grep -q 'Session Review：NO_EVOLUTION' claude-project/.claude/skills/autogo-work-journal/SKILL.md
 	cd "$(TEMP_DIR)" && grep -q '路由：Fast | Standard' codex-project/.agents/skills/autogo-work-journal/SKILL.md && grep -q 'Fast 不创建或要求 Objective、Plan、Review、Session Review 或 delivery trace' claude-project/.claude/skills/autogo-work-journal/SKILL.md
 	cd "$(TEMP_DIR)" && ! grep -q 'Fast 默认不调用' codex-project/.agents/skills/autogo-work-journal/SKILL.md && ! grep -q 'Fast 默认不调用' claude-project/.claude/skills/autogo-work-journal/SKILL.md
 	cd "$(TEMP_DIR)" && grep -q '不因普通失败自动回滚' codex-project/.agents/skills/autogo-change-review/SKILL.md && grep -q '存在下一 Plan 时立即继续' claude-project/.claude/skills/autogo-work-continue/SKILL.md

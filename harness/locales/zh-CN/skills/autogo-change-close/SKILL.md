@@ -8,6 +8,7 @@ description: "在 Change Review、Session Review 和 Journal 完成后，对账 
 ## 输入与发现
 - Progress 中当前 Objective、Objective 状态和内嵌 Plans Checklist
 - Phase Checklist、验收标准、Diff 和当前测试/运行结果
+- Plan Review 的 `Spec/Design decision matrix`、Target 和理由
 - Spec/Design/Plan/Review/Scenario/Journal/Evolution
 - autogo-session-review 的四态结果和 autogo-work-journal 的当前记录
 - 剩余问题和范围外发现
@@ -25,8 +26,8 @@ description: "在 Change Review、Session Review 和 Journal 完成后，对账 
 1. 从 Progress 锁定当前 Plan，逐项核对 Phase Item、正式制品、实现、测试、环境和 Git
 2. 确认所需 Change Review、E2E 或部署后验证已经通过；未验证项保持未勾选，Review 普通失败返回对应 owner Reconcile
 3. 确认 autogo-session-review 已给出 `NO_EVOLUTION` 或唯一 `EVO-*` 结果，且 autogo-work-journal 已在 Commit 前写入当前 `delivery` 记录并同步 Index
-4. 运行 Skill 自带只读脚本的 strict close 检查：`python3 {{AGENT_DIR}}/skills/autogo-change-close/scripts/validate_delivery_trace.py --root . --mode strict --plan <PLAN_PATH>`；历史回放使用 `--mode audit`，warning 不伪造历史制品
-5. trace FAIL 返回 Spec、Plan Review、Scenario、Session Review、Journal 或 Index 的真实 owner 修复，不绕过校验继续 Commit
+4. 运行 Skill 自带只读脚本的 strict close 检查：`python3 {{AGENT_DIR}}/skills/autogo-change-close/scripts/validate_delivery_trace.py --root . --mode strict --plan <PLAN_PATH>`；它校验决策矩阵、Target、稳定身份、Git 基线、Diff、同类型 active 唯一性和 superseded 替代链；历史回放使用 `--mode audit`，warning 不伪造历史制品
+5. trace FAIL 返回 Spec/Design、Plan Review、Scenario、Session Review、Journal 或 Index 的真实 owner 修复，不绕过校验继续 Commit
 6. 只有任务实际完成且 Evidence 成立时才勾选 Phase Item；其他过程信息不写入 Plan
 7. 只有全部 Phase Items 完成，才在 Progress 将当前 Plan 勾选为 `[x]` 并重新汇总 Objective
 8. 能安全隔离本 Plan 文件时创建一个单一工程意图的原子 Commit，避免混入无关改动；Journal 不回填 Commit hash
@@ -41,7 +42,7 @@ description: "在 Change Review、Session Review 和 Journal 完成后，对账 
 - Phase Items 与实际完成情况一致，Objective 严格按 Progress 的 Plans Checklist 汇总
 - Close 后已继续下一未完成 Plan，或进入准确的 Completed、Waiting、Cancelled 状态
 - Commit 保持单一工程意图
-- strict delivery trace 为 `0 errors`；历史 audit warning 没有被回填成伪造历史
+- strict delivery trace 对四态矩阵与 Diff 为 `0 errors`；历史 audit warning 没有被回填成伪造历史
 - 范围外发现未被悄悄吞掉或扩张
 
 ## 失败、重试与幂等

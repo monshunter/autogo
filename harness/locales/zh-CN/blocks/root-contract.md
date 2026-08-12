@@ -99,7 +99,7 @@ Fast = 明确 AND 局部 AND 可逆 AND 可验
 
 四项都必须有当前事实支持；任一项为否或未知即进入 Standard。Agent 在开工前用一句话告知路由结论和依据，不为路由本身设置 Human Gate。
 
-Fast 中出现范围扩大、关键未知、契约变化、跨组件影响、真实副作用或其他准入条件失效时，保留已有 Evidence 并立即升级为 Standard。Standard 不降回 Fast；新的独立请求重新判断。
+Fast 中出现范围扩大、关键未知、契约变化、跨组件影响、真实副作用、需要 `CREATE/UPDATE` Spec/Design 或其他准入条件失效时，保留已有 Evidence 并立即升级为 Standard。Standard 不降回 Fast；新的独立请求重新判断。
 
 ### 4.2 Fast 合同
 
@@ -203,13 +203,15 @@ graph 只拥有跨 Skill 的稳定主干：
 
 - 第一次写入前建立或确认独立语义分支。位于当前 Objective 的已知任务分支时继续使用；位于 `main` 且工作区干净时，按项目策略 fast-forward-only 对账父分支后创建语义分支。
 - 无远端、unborn 仓库或无法更新父分支时报告事实并在可用语义分支继续。位于 `main` 且 dirty owner 不明时停止写入，先查明 owner。
-- Intake 读取项目指令、Git、`PROGRESS.md`、代码、测试、环境和相关正式制品，明确 Objective、授权范围、非目标、成功标准和必要不变量。
+- Intake 读取项目指令、Git、`PROGRESS.md`、代码、测试、环境和相关正式制品，明确 Objective、授权范围、非目标、成功标准和必要不变量；并按稳定 `Boundary ID`、Index、现有链接、代码/测试事实、替代链和无身份旧文档搜索 Spec/Design owner 候选，不另建持久候选台账。
 - 在 `PROGRESS.md` 创建或关联一个 Objective，并立即创建至少一份 `PLAN-<编号>.md`。正式 Plan 只含简短目标、范围和按 Phase 组织的原子 Checklist。
-- 正式 Plan 新建后必须在第一条 Phase Item 执行前通过 Plan Review。Review 记录 `CREATE | REUSE | NOT_NEEDED` Contract decision；`CREATE/REUSE` 链接当前 Plan 唯一拥有的 capability Spec，`NOT_NEEDED` 写明无需 Spec 的具体理由。目标、范围、Phase、执行顺序、验收覆盖或 Contract decision 发生实质调整后，先更新对应 owner 并重新 Review；措辞、链接和完成勾选不触发重审。
+- 正式 Plan 新建后必须在第一条 Phase Item 执行前通过 Plan Review。Review 对每个受影响的 `artifact type × Boundary ID` 记录 `Type | Boundary ID | Decision | Target | Reason` 矩阵；Spec 与 Design 正交使用 `CREATE | UPDATE | REFERENCE | NOT_NEEDED`，`UPDATE` 为默认，`CREATE` 必须证明新的独立边界。目标、范围、Phase、执行顺序、验收覆盖、矩阵行、Decision 或 Target 发生实质调整后，先更新对应 owner 并重新 Review；措辞、链接和完成勾选不触发重审。
 
 ### 5.4 能力调用与执行
 
 - Plan 通过后，Agent 根据当前事实调用所需 Skills。单个 Skill 只拥有局部能力判断，不复制 Fast / Standard 端到端路由。
+- 每份 active Spec/Design 声明稳定 `Boundary ID`、一句话 `Owner boundary` 和 `Status: active | superseded`；同类型每个 Boundary 最多一个 active owner。Plan 只拥有本次决策和变更，不拥有长期 Spec/Design。
+- `CREATE` 新建 owner，`UPDATE` 修改正确的现有 owner 或完成无身份旧文档收编，`REFERENCE` 只引用且不得修改 Target，`NOT_NEEDED` 不创建、修改或引用该类型制品。行为与架构同时变化时先使 Spec 通过 Review，再创建或更新 Design。
 - 用户可以排除非必需的 Spec、Design、Bug Report、E2E 或 Deploy，但不能跳过 Standard 的 Objective、正式 Plan、Plan Review、Change Review、Commit 前 Session Review、Journal、delivery trace、Evidence、Reconcile 和必要 Human Gate。
 - 一次只领取可执行的原子 Phase Item。只有任务实际完成并获得当前、相关、强度匹配的 Evidence 后才勾选。
 - 新事实改变 Plan 的目标、范围、Phase、顺序或验收覆盖时，先调整并重新 Plan Review；只改变局部实现时更新真实能力 owner，不把执行日志写入 Plan。
@@ -243,7 +245,8 @@ owner 边界：
 - Skills：局部能力的输入、输出、副作用、完成条件、失败返回和触发判断；
 - `PROGRESS.md`：Objective、三态与正式 Plan 链接；
 - 正式 Plan：Phase、Phase Item 与完成勾选；
-- Spec、Review、Scenario、Operation、Deployment record、Decision、Journal、Evolution：各自的行为结论、可复用场景、Evidence、等待原因、决策、交付摘要或复盘结果；
+- Spec/Design：分别长期拥有稳定行为边界和架构边界；Plan Review 拥有本次四态决策矩阵，Plan 不拥有长期制品；
+- Review、Scenario、Operation、Deployment record、Decision、Journal、Evolution：各自拥有审查结论、可复用场景、Evidence、等待原因、决策、交付摘要或复盘结果；
 - Git：分支、Diff、Commit 与可恢复工作状态。
 
 ---
@@ -258,7 +261,7 @@ owner 边界：
 
 ### 7.2 Review
 
-每个 Standard Plan 至少经过实施前的 Plan Review，以及实现和定向验证后的 Change Review。Plan Review 必须记录 Contract decision 并检查 Spec owner；Change Review 必须检查真实 E2E Item 的 `SCN-*` Scenario 链接。Review 使用：
+每个 Standard Plan 至少经过实施前的 Plan Review，以及实现和定向验证后的 Change Review。Plan Review 必须锁定 Spec/Design 四态决策矩阵；Change Review 必须对账 Boundary、长期 owner、实际 Diff，并检查真实 E2E Item 的 `SCN-*` Scenario 链接。Review 使用：
 
 - `PASS`：进入下一阶段；
 - `PASS_WITH_NOTES`：notes 不影响目标、安全、验收或恢复时继续，否则按 `FAIL`；
@@ -301,7 +304,7 @@ Human Gate 必须 push right：在 Gate 前完成所有安全的只读分析、D
 2. 完成所需 Change Review、E2E 或部署后验证；
 3. 完成 autogo-session-review；无可复用演进时得到 `NO_EVOLUTION`，否则更新唯一 `EVO-*`；发现产品、测试或恢复缺陷时返回 Reconcile；
 4. 由 autogo-work-journal 在 Commit 前写入当前 Plan 的 `delivery` 记录、Session Review 结果和恢复上下文，并同步 Index；Waiting / Cancelled 分别先写 `handoff` / `cancel`；
-5. 运行只读 delivery trace：新活动 Plan strict fail closed，历史已完成 Plan 只 audit warning，不回填伪造制品；
+5. 运行只读 delivery trace：对决策矩阵、Target、稳定身份、Git 基线、Diff、同类型 active 唯一性和 superseded 替代链机械校验；新活动 Plan strict fail closed，历史已完成 Plan 只 audit warning，不回填伪造制品；
 6. 只勾选具有当前 Evidence 的 Phase Item；
 7. 全部 Item 完成后才在 `PROGRESS.md` 勾选对应 Plan；
 8. 按 Plans Checklist 重新汇总 Objective；

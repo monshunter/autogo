@@ -1,5 +1,11 @@
 # AutoGo 与 Personal Agent Harness 规范
 
+Boundary ID：`autogo-harness-product`
+
+Owner boundary：AutoGo CLI、发行 Harness 资源、安装生命周期和安装后治理能力
+
+Status：active
+
 ## 1. 文档定位
 
 本文定义 AutoGo 当前可交付行为，覆盖：
@@ -484,7 +490,7 @@ Standard 的每个 Plan 都使用一份 Markdown Checklist：
 - Spec 链接只放在相关 Phase；
 - Item 实际完成后才能勾选；
 - 全部 Item 完成并通过当前必要验证后，才能在 Progress 勾选上层 Plan。
-- 新建或实质调整后必须 Plan Review，通过后才执行第一条 Item；Review 记录 `CREATE | REUSE | NOT_NEEDED` Contract decision。
+- 新建或实质调整后必须 Plan Review，通过后才执行第一条 Item；Review 对每个 Spec/Design 边界记录 `CREATE | UPDATE | REFERENCE | NOT_NEEDED` 决策矩阵。
 
 ### 9.4 Fast / Standard 路由
 
@@ -496,7 +502,7 @@ Fast 四项都必须有当前 Evidence。Fast 不创建 Objective、正式 Plan�
 
 Standard 是 Fast 任一条件为否或未知时的持久化路由。第一次写入前建立或确认语义分支，Intake 立即创建 Objective 和至少一份正式 Plan，Plan Review 在第一条 Phase Item 前通过；实现后必须 Change Review，`FAIL` 进入 Reconcile。Change Review 通过后，每个 Plan Commit 前必须依次完成 Session Review、Journal 和 strict delivery trace；再关闭 Plan、原子提交并自动推进同一 Objective 的下一 Plan。
 
-`CREATE/REUSE` 必须链接当前 Plan 唯一拥有的 capability Spec，`NOT_NEEDED` 必须说明具体理由。真实浏览器、跨组件 smoke、from-zero/restart 或部署后 E2E 在运行前必须由 Plan Item 链接稳定 `SCN-*`；Scenario 保存可复用步骤、交互上下文、显式工具约束和预期，Operation/Review 保存当前 revision Evidence。前端功能、交互、视觉、响应式或真实用户旅程需要 UI Evidence 时，E2E Skill 从当前 Agent 可用能力中选择最小充分的浏览器控制或桌面 UI 控制；显式指定的工具不可替代，能力、授权、认证或环境不足时 `BLOCKED`。delivery trace 对新活动 Plan fail closed，对历史已完成 Plan只报告 audit warning，不回填伪造制品。
+每份 active Spec/Design 使用稳定 `Boundary ID`、`Owner boundary` 和 `Status`，Plan 只拥有本次决策与变更；`UPDATE` 为默认，`CREATE` 必须证明独立边界，`REFERENCE` 不修改 Target，旧文档首次收编使用 `UPDATE`。真实浏览器、跨组件 smoke、from-zero/restart 或部署后 E2E 在运行前必须由 Plan Item 链接稳定 `SCN-*`；Scenario 保存可复用步骤、交互上下文、显式工具约束和预期，Operation/Review 保存当前 revision Evidence。前端功能、交互、视觉、响应式或真实用户旅程需要 UI Evidence 时，E2E Skill 从当前 Agent 可用能力中选择最小充分的浏览器控制或桌面 UI 控制；显式指定的工具不可替代，能力、授权、认证或环境不足时 `BLOCKED`。delivery trace 对新活动 Plan 的决策矩阵、Target、身份、Git 基线、Diff、active 唯一性和替代链 fail closed，对历史已完成 Plan 只报告 audit warning，不回填伪造制品。
 
 根治理区块使用 `Observe → Understand → Decide → Act → Verify → Reconcile → Close` 作为每个 Phase Item、修复和恢复动作的内层工程循环，并维护一张精简 Skill graph。graph 表达 Fast 的 Journal 收口与升级边界、Standard 固定门禁、能力分组、部署顺序、失败回流和多 Plan 推进，不复制各 Skill 的细分触发条件。
 
@@ -566,7 +572,7 @@ assets/
 
 | Owner Skill | 脚本 | 职责 |
 |---|---|---|
-| `autogo-change-close` | `scripts/validate_delivery_trace.py` | 在 Standard Commit 前校验 Contract decision、Spec owner、Scenario、Journal、Session Review 与 Index trace；历史回放只报告 warning |
+| `autogo-change-close` | `scripts/validate_delivery_trace.py` | 在 Standard Commit 前校验 Spec/Design 决策矩阵、Target、身份、Git Diff、active 唯一性、替代链、Scenario、Journal、Session Review 与 Index trace；历史回放只报告 warning |
 | `autogo-doc-index` | `scripts/build_index.py` | 根据 Markdown 文件名和一级标题更新 docs `INDEX.md` 托管区块 |
 | `autogo-instruction-resolve` | `scripts/resolve_agents.py` | 根据受影响路径列出应加载的 Agent 治理文件 |
 | `autogo-harness-validate` | `scripts/validate_harness.py` | 校验项目 Harness、Progress、Skill、参考样例和 docs 结构 |
@@ -701,7 +707,7 @@ AutoGo 交付满足以下条件才算完成：
 - AC-HAR-007：严格 Harness 校验对完整安装输出 `0 errors, 0 warnings`。
 - AC-HAR-008：共同资源和全部 Skill 不包含会影响路由的历史风险等级，也不允许“Standard 可无正式 Plan”或普通失败自动回滚语义。
 - AC-HAR-009：Codex `AGENTS.md` 与 Claude Code `CLAUDE.md` 从同一 ROOT-CONTRACT 渲染，除 Host Adapter token 外正文一致。
-- AC-HAR-010：delivery trace 对新活动 Plan 缺少 Contract decision、Spec owner、`SCN-*`、Journal 或 Session Review 时 fail closed；历史已完成 Plan 只返回 audit warning。
+- AC-HAR-010：delivery trace 对新活动 Plan 缺少四态决策、Target 身份、可验证 Git Diff、active 唯一性、`SCN-*`、Journal 或 Session Review 时 fail closed；历史已完成 Plan 只返回 audit warning。
 - AC-HAR-011：Fast 与 Standard 都在 Commit 前调用 `autogo-work-journal`；Fast Journal 不依赖 Objective、Plan、Review、Session Review 或 Standard delivery trace。
 - AC-HAR-012：真实 UI E2E 能自主识别前端验收信号，按显式约束和场景选择 Agent-neutral 的浏览器或桌面 UI 控制能力；必需能力、授权、认证或环境不足时 fail closed，真实 PASS 保留可见结果与 console/page/network、API/后台和清理 Evidence。
 

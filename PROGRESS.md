@@ -89,3 +89,11 @@ Status: 已完成
 Plans:
 - [x] [PLAN-008：定义 Spec 与 Design 生命周期 workflow](docs/plans/PLAN-008.md)
 ---
+
+---
+ID: OBJ-009
+Objective: 将 Spec 与 Design 长期 owner 生命周期落实到发行 Harness、关闭校验和双 Agent 安装验收
+Status: 已完成
+Plans:
+- [x] [PLAN-009：实现 Spec 与 Design 生命周期 Harness](docs/plans/PLAN-009.md)
+---

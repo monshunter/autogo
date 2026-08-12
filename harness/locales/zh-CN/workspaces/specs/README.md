@@ -6,13 +6,13 @@
 
 ## 制品与命名
 
-- 正式制品使用 `SPEC-<编号>.md`，并记录稳定 AC ID。
-- Spec 必须在正文链接唯一父 Plan；没有真实需求时不创建占位 Spec。
-- Plan Review 使用 `CREATE/REUSE` 时，Spec 的父 Plan 必须是当前 Plan；其他 Plan 只能把它作为上层依赖，不能声明为自己的关联 Spec。
+- 正式制品使用 `SPEC-<编号>.md` 或项目已有稳定领域文件名，并记录稳定 AC ID。
+- 每份 active Spec 声明稳定 `Boundary ID`、一句话 `Owner boundary` 和 `Status`；同一个 Boundary 只能有一份 active Spec。
+- Plan Review 使用 `CREATE | UPDATE | REFERENCE | NOT_NEEDED` 决策矩阵；Plan 只拥有本次决策与变更，`Created by Plan` 只记录来源。
 
 ## 生命周期与归档
 
-使用 `draft → review → approved → superseded/archive`；被替代内容保留历史指向。
+使用 `draft → review → active → superseded`；旧文档首次被使用时以 `UPDATE` 补充稳定身份，不批量迁移；被替代内容保留新 owner 指向。
 
 ## 负责的 Skills
 
