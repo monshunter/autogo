@@ -1,6 +1,7 @@
 package install
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -9,7 +10,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"time"
 
 	"autogo/internal/agent"
 	"autogo/internal/resources"
@@ -23,7 +23,6 @@ type Options struct {
 	ResourceRoot    string
 	Locale          string
 	DryRun          bool
-	Force           bool
 	NoMigrateLegacy bool
 }
 
@@ -36,16 +35,10 @@ type Report struct {
 	Created         []string
 	Updated         []string
 	Unchanged       []string
-	LocalModified   []string
-	Conflicts       []string
 	RemovedLegacy   []string
 	RemovedObsolete []string
 	PreservedLegacy []string
 	PreservedShared []string
-}
-
-func (r Report) Partial() bool {
-	return len(r.LocalModified) > 0 || len(r.Conflicts) > 0
 }
 
 func hashBytes(data []byte) string {
@@ -70,7 +63,6 @@ type renderedBlock struct {
 	relative string
 	name     string
 	body     string
-	hash     string
 }
 
 func renderCatalog(adapter agent.Adapter, catalog resources.Catalog) ([]renderedFile, []renderedBlock, error) {
@@ -107,7 +99,7 @@ func renderCatalog(adapter agent.Adapter, catalog resources.Catalog) ([]rendered
 			return nil, nil, fmt.Errorf("duplicate rendered block: %s", key)
 		}
 		seen[key] = struct{}{}
-		blocks = append(blocks, renderedBlock{relative: relative, name: block.Name, body: body, hash: hashBytes([]byte(strings.TrimSpace(body)))})
+		blocks = append(blocks, renderedBlock{relative: relative, name: block.Name, body: body})
 	}
 	return files, blocks, nil
 }
@@ -156,6 +148,9 @@ func Install(options Options) (report Report, returnedError error) {
 	resourceRoot, err := resources.ResolveRoot(options.ResourceRoot)
 	if err != nil {
 		return report, err
+	}
+	if err := resources.Validate(resourceRoot); err != nil {
+		return report, fmt.Errorf("validate Harness pack: %w", err)
 	}
 	catalog, err := resources.Load(resourceRoot, options.Locale)
 	if err != nil {
@@ -234,23 +229,18 @@ func Install(options Options) (report Report, returnedError error) {
 			previous = newManifest(adapter.Name, options.AutogoVersion, catalog)
 		}
 	} else if hasLegacyProjection {
-		// A prior --no-migrate-legacy run may already have written the new
-		// manifest while deliberately leaving the old shared resources untouched. Keep
-		// those independently verified hashes available on the next normal run,
-		// and merge retired entries so they can be removed.
-		for relative, hash := range legacyProjectionPrevious.ManagedFiles {
-			if _, exists := previous.ManagedFiles[relative]; !exists {
-				previous.ManagedFiles[relative] = hash
-			}
+		// A prior --no-migrate-legacy run may already have written the current
+		// manifest while deliberately leaving old shared resources untouched.
+		for _, relative := range legacyProjectionPrevious.ManagedFiles {
+			appendManagedFile(&previous, relative)
 		}
-		for relative, entry := range legacyProjectionPrevious.ManagedBlocks {
+		for relative, name := range legacyProjectionPrevious.ManagedBlocks {
 			if _, exists := previous.ManagedBlocks[relative]; !exists {
-				previous.ManagedBlocks[relative] = entry
+				previous.ManagedBlocks[relative] = name
 			}
 		}
 	}
 	next := newManifest(adapter.Name, options.AutogoVersion, catalog)
-	stamp := time.Now().UTC().Format("20060102-150405.000000000")
 	tx := newTransaction(root)
 	defer func() {
 		if returnedError == nil || options.DryRun {
@@ -261,10 +251,9 @@ func Install(options Options) (report Report, returnedError error) {
 		}
 	}()
 
-	legacyHashes := map[string]string{}
 	legacyWholeFiles := map[string]bool{}
 	if !options.NoMigrateLegacy {
-		legacyHashes, legacyWholeFiles, err = migrateLegacy(root, adapter, options.DryRun, tx, &report)
+		_, legacyWholeFiles, err = migrateLegacy(root, adapter, options.DryRun, tx, &report)
 		if err != nil {
 			return report, err
 		}
@@ -302,7 +291,7 @@ func Install(options Options) (report Report, returnedError error) {
 	currentPaths := make(map[string]struct{}, len(files))
 	for _, file := range files {
 		currentPaths[file.relative] = struct{}{}
-		next.ManagedFiles[file.relative] = hashBytes(file.data)
+		appendManagedFile(&next, file.relative)
 		path, err := safefs.Resolve(root, file.relative)
 		if err != nil {
 			return report, err
@@ -323,46 +312,26 @@ func Install(options Options) (report Report, returnedError error) {
 		if !info.Mode().IsRegular() {
 			return report, fmt.Errorf("managed path is not a regular file: %s", file.relative)
 		}
-		currentHash, err := hashFile(path)
+		currentData, err := os.ReadFile(path)
 		if err != nil {
 			return report, err
 		}
-		candidateHash := next.ManagedFiles[file.relative]
-		if currentHash == candidateHash {
+		if bytes.Equal(currentData, file.data) {
 			report.Unchanged = append(report.Unchanged, file.relative)
 			continue
 		}
-		previousHash := previous.ManagedFiles[file.relative]
-		legacyHash := legacyHashes[file.relative]
-		legacyProjectionHash := legacyProjectionPrevious.ManagedFiles[file.relative]
-		ownedByPrevious := previousHash != "" && currentHash == previousHash
-		ownedByLegacy := legacyHash != "" && currentHash == legacyHash
-		ownedByLegacyProjection := legacyProjectionHash != "" && currentHash == legacyProjectionHash
-		ownedByAnotherAgent, err := fileOwnedByAnotherAgent(root, adapter.Name, file.relative, currentHash, catalog)
-		if err != nil {
-			return report, err
-		}
-		if options.Force || ownedByPrevious || ownedByLegacy || ownedByLegacyProjection || ownedByAnotherAgent {
-			if !options.DryRun {
-				if err := tx.write(file.relative, file.data, file.mode); err != nil {
-					return report, err
-				}
-			}
-			report.Updated = append(report.Updated, file.relative)
-			continue
-		}
-		report.LocalModified = append(report.LocalModified, file.relative)
-		if previousHash == "" || candidateHash != previousHash {
-			if err := writeConflict(root, file.relative, file.data, adapter.Name, stamp, options.DryRun, tx, &report); err != nil {
+		if !options.DryRun {
+			if err := tx.write(file.relative, file.data, file.mode); err != nil {
 				return report, err
 			}
 		}
+		report.Updated = append(report.Updated, file.relative)
 	}
 
 	// Remove files that this agent's previous autogo manifest owned but the
 	// current catalog no longer contains.
 	stale := make([]string, 0)
-	for relative := range previous.ManagedFiles {
+	for _, relative := range previous.ManagedFiles {
 		if _, exists := currentPaths[relative]; !exists {
 			stale = append(stale, relative)
 		}
@@ -373,18 +342,17 @@ func Install(options Options) (report Report, returnedError error) {
 		if err != nil {
 			return report, err
 		}
-		currentHash, err := hashFile(path)
+		info, err := os.Lstat(path)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
 		if err != nil {
 			return report, err
 		}
-		if currentHash != previous.ManagedFiles[relative] {
-			report.LocalModified = append(report.LocalModified, relative)
-			continue
+		if !info.Mode().IsRegular() {
+			return report, fmt.Errorf("obsolete managed path is not a regular file: %s", relative)
 		}
-		shared, err := fileOwnedByAnotherAgent(root, adapter.Name, relative, currentHash, catalog)
+		shared, err := fileOwnedByAnotherAgent(root, adapter.Name, relative, catalog)
 		if err != nil {
 			return report, err
 		}
@@ -423,17 +391,13 @@ func Install(options Options) (report Report, returnedError error) {
 				return report, err
 			}
 		}
-		previousEntry := previous.ManagedBlocks[block.relative]
-		if previousEntry.Name != block.name {
-			previousEntry = blockRecord{}
-		}
 		existing := string(existingBytes)
-		current, found, err := extractBlock(existing, block.name, markerPrefix)
+		_, found, err := extractBlock(existing, block.name, markerPrefix)
 		if err != nil {
 			return report, fmt.Errorf("%s: %w", block.relative, err)
 		}
-		next.ManagedBlocks[block.relative] = blockRecord{Name: block.name, Hash: block.hash}
-		legacyBlock, legacyFound, err := extractBlock(existing, block.name, legacyMarkerPrefix)
+		next.ManagedBlocks[block.relative] = block.name
+		_, legacyFound, err := extractBlock(existing, block.name, legacyMarkerPrefix)
 		if err != nil {
 			return report, fmt.Errorf("%s: %w", block.relative, err)
 		}
@@ -441,35 +405,13 @@ func Install(options Options) (report Report, returnedError error) {
 		if legacyOwnedWholeFile {
 			existing = ""
 		}
-		var currentBody string
-		if found {
-			currentBody = current.Body
-		} else if legacyFound {
-			currentBody = legacyBlock.Body
-		}
-		currentHash := ""
-		if found || legacyFound {
-			currentHash = hashBytes([]byte(strings.TrimSpace(currentBody)))
-		}
-		if found && currentHash == block.hash {
-			report.Unchanged = append(report.Unchanged, block.relative+"#"+block.name)
-			continue
-		}
-		legacyProjectionEntry := legacyProjectionPrevious.ManagedBlocks[block.relative]
-		ownedByLegacyProjection := legacyProjectionEntry.Name == block.name && legacyProjectionEntry.Hash != "" && currentHash == legacyProjectionEntry.Hash
-		canReplace := options.Force || legacyFound || legacyOwnedWholeFile || (previousEntry.Hash != "" && currentHash == previousEntry.Hash) || ownedByLegacyProjection
-		if (found || legacyFound) && !canReplace {
-			report.LocalModified = append(report.LocalModified, block.relative+"#"+block.name)
-			if previousEntry.Hash == "" || previousEntry.Hash != block.hash {
-				if err := writeConflict(root, block.relative+"."+block.name+".md", []byte(block.body), adapter.Name, stamp, options.DryRun, tx, &report); err != nil {
-					return report, err
-				}
-			}
-			continue
-		}
 		merged, err := replaceOrInsertBlock(existing, block.name, block.body)
 		if err != nil {
 			return report, fmt.Errorf("%s: %w", block.relative, err)
+		}
+		if merged == existing {
+			report.Unchanged = append(report.Unchanged, block.relative+"#"+block.name)
+			continue
 		}
 		if !options.DryRun {
 			mode := fs.FileMode(0o644)
@@ -491,14 +433,14 @@ func Install(options Options) (report Report, returnedError error) {
 	// longer defines. Tombstones in manifest.go keep these entries loadable for
 	// one compatibility window instead of orphaning their markers.
 	staleBlocks := make([]string, 0)
-	for relative, entry := range previous.ManagedBlocks {
-		if currentBlockNames[relative] != entry.Name {
+	for relative, name := range previous.ManagedBlocks {
+		if currentBlockNames[relative] != name {
 			staleBlocks = append(staleBlocks, relative)
 		}
 	}
 	sort.Strings(staleBlocks)
 	for _, relative := range staleBlocks {
-		entry := previous.ManagedBlocks[relative]
+		name := previous.ManagedBlocks[relative]
 		path, err := safefs.Resolve(root, relative)
 		if err != nil {
 			return report, err
@@ -510,23 +452,19 @@ func Install(options Options) (report Report, returnedError error) {
 		if err != nil {
 			return report, err
 		}
-		updated, body, found, err := removeBlock(string(data), entry.Name)
+		updated, _, found, err := removeBlock(string(data), name)
 		if err != nil {
 			return report, fmt.Errorf("%s: %w", relative, err)
 		}
 		if !found {
 			continue
 		}
-		if hashBytes([]byte(strings.TrimSpace(body))) != entry.Hash {
-			report.LocalModified = append(report.LocalModified, relative+"#"+entry.Name)
-			continue
-		}
-		shared, err := blockUsedByAnotherAgent(root, adapter.Name, relative, entry, catalog)
+		shared, err := blockUsedByAnotherAgent(root, adapter.Name, relative, name, catalog)
 		if err != nil {
 			return report, err
 		}
 		if shared {
-			report.PreservedShared = append(report.PreservedShared, relative+"#"+entry.Name)
+			report.PreservedShared = append(report.PreservedShared, relative+"#"+name)
 			continue
 		}
 		if !options.DryRun {
@@ -538,10 +476,13 @@ func Install(options Options) (report Report, returnedError error) {
 				return report, err
 			}
 		}
-		report.RemovedObsolete = append(report.RemovedObsolete, relative+"#"+entry.Name)
+		report.RemovedObsolete = append(report.RemovedObsolete, relative+"#"+name)
 	}
 
 	if !options.DryRun {
+		if err := verifyInstalled(root, files, blocks); err != nil {
+			return report, err
+		}
 		data, err := encodeManifest(next)
 		if err != nil {
 			return report, err
@@ -574,7 +515,7 @@ func validateProjectLocale(root, currentAgent string, catalog resources.Catalog)
 	return nil
 }
 
-func blockUsedByAnotherAgent(root, currentAgent, relative string, entry blockRecord, catalog resources.Catalog) (bool, error) {
+func blockUsedByAnotherAgent(root, currentAgent, relative, name string, catalog resources.Catalog) (bool, error) {
 	for _, agentName := range agent.Names() {
 		if agentName == currentAgent {
 			continue
@@ -586,15 +527,15 @@ func blockUsedByAnotherAgent(root, currentAgent, relative string, entry blockRec
 		if !found {
 			continue
 		}
-		otherEntry, ok := other.ManagedBlocks[relative]
-		if ok && otherEntry.Name == entry.Name {
+		otherName, ok := other.ManagedBlocks[relative]
+		if ok && otherName == name {
 			return true, nil
 		}
 	}
 	return false, nil
 }
 
-func fileOwnedByAnotherAgent(root, currentAgent, relative, currentHash string, catalog resources.Catalog) (bool, error) {
+func fileOwnedByAnotherAgent(root, currentAgent, relative string, catalog resources.Catalog) (bool, error) {
 	for _, agentName := range agent.Names() {
 		if agentName == currentAgent {
 			continue
@@ -603,21 +544,58 @@ func fileOwnedByAnotherAgent(root, currentAgent, relative, currentHash string, c
 		if err != nil {
 			return false, err
 		}
-		if found && other.ManagedFiles[relative] == currentHash {
+		if found && containsManagedFile(other, relative) {
 			return true, nil
 		}
 	}
 	return false, nil
 }
 
-func writeConflict(root, sourceRelative string, data []byte, agentName, stamp string, dryRun bool, tx *transaction, report *Report) error {
-	conflictRelative := filepath.ToSlash(filepath.Join(".autogo", "conflicts", stamp, agentName, filepath.FromSlash(sourceRelative+".proposed")))
-	if err := safefs.ValidateRelative(conflictRelative); err != nil {
-		return err
+func appendManagedFile(value *manifest, relative string) {
+	if !containsManagedFile(*value, relative) {
+		value.ManagedFiles = append(value.ManagedFiles, relative)
 	}
-	report.Conflicts = append(report.Conflicts, conflictRelative)
-	if dryRun {
-		return nil
+}
+
+func containsManagedFile(value manifest, relative string) bool {
+	for _, candidate := range value.ManagedFiles {
+		if candidate == relative {
+			return true
+		}
 	}
-	return tx.write(conflictRelative, data, 0o644)
+	return false
+}
+
+func verifyInstalled(root string, files []renderedFile, blocks []renderedBlock) error {
+	for _, file := range files {
+		path, err := safefs.Resolve(root, file.relative)
+		if err != nil {
+			return err
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return fmt.Errorf("verify managed file %s: %w", file.relative, err)
+		}
+		if !bytes.Equal(data, file.data) {
+			return fmt.Errorf("verify managed file %s: installed content differs from Harness pack", file.relative)
+		}
+	}
+	for _, block := range blocks {
+		path, err := safefs.Resolve(root, block.relative)
+		if err != nil {
+			return err
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return fmt.Errorf("verify managed block %s#%s: %w", block.relative, block.name, err)
+		}
+		installed, found, err := extractBlock(string(data), block.name, markerPrefix)
+		if err != nil {
+			return fmt.Errorf("verify managed block %s#%s: %w", block.relative, block.name, err)
+		}
+		if !found || strings.TrimSpace(installed.Body) != strings.TrimSpace(block.body) {
+			return fmt.Errorf("verify managed block %s#%s: installed content differs from Harness pack", block.relative, block.name)
+		}
+	}
+	return nil
 }

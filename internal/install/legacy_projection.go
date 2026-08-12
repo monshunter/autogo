@@ -1,6 +1,7 @@
 package install
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -97,14 +98,14 @@ func legacyProjectionAllowlist() (map[string]struct{}, map[string]string) {
 func previousFromLegacyProjection(value legacyProjectionManifest, adapter agent.Adapter, autogoVersion string, catalog resources.Catalog) manifest {
 	previous := newManifest(adapter.Name, autogoVersion, catalog)
 	prefix := adapter.AgentDir + "/"
-	for relative, hash := range value.ManagedFiles {
+	for relative := range value.ManagedFiles {
 		if strings.HasPrefix(relative, prefix) {
-			previous.ManagedFiles[relative] = hash
+			appendManagedFile(&previous, relative)
 		}
 	}
 	for relative, entry := range value.ManagedBlocks {
 		if relative == "docs/README.md" || (entry.Name == "ROOT-CONTRACT" && relative == adapter.InstructionsFile) || (entry.Name == "DOCS-CONTRACT" && relative == filepath.ToSlash(filepath.Join("docs", adapter.InstructionsFile))) {
-			previous.ManagedBlocks[relative] = entry
+			previous.ManagedBlocks[relative] = entry.Name
 		}
 	}
 	return previous
@@ -129,13 +130,9 @@ func migrateLegacyProjectionClaudeBridge(root string, value legacyProjectionMani
 	if err != nil {
 		return err
 	}
-	updated, body, found, err := removeBlock(string(data), entry.Name)
+	updated, _, found, err := removeBlock(string(data), entry.Name)
 	if err != nil || !found {
 		return err
-	}
-	if hashBytes([]byte(strings.TrimSpace(body))) != entry.Hash {
-		report.LocalModified = append(report.LocalModified, "CLAUDE.md#CLAUDE-BRIDGE")
-		return nil
 	}
 	if !dryRun {
 		// The legacy manifest did not record whether it created CLAUDE.md or inserted a
@@ -195,7 +192,7 @@ func legacyProjectionMigrationPending(root string, value legacyProjectionManifes
 			currentFiles[file.relative] = hashBytes(file.data)
 		}
 		for _, block := range blocks {
-			currentBlocks[block.relative+"#"+block.name] = block.hash
+			currentBlocks[block.relative+"#"+block.name] = hashBytes([]byte(strings.TrimSpace(block.body)))
 		}
 	}
 
@@ -253,4 +250,12 @@ func legacyProjectionMigrationPending(root string, value legacyProjectionManifes
 		}
 	}
 	return false, nil
+}
+
+func validSHA256(value string) bool {
+	if len(value) != 64 {
+		return false
+	}
+	_, err := hex.DecodeString(value)
+	return err == nil
 }

@@ -46,6 +46,7 @@ func TestParseRejectsInvalidCombinations(t *testing.T) {
 	tests := [][]string{
 		{},
 		{"-i", "-i"},
+		{"-i", "--force"},
 		{"-i", "--agent", "cursor"},
 		{"-i", "one", "two"},
 		{"-i", "one", "--target", "two"},
@@ -86,6 +87,9 @@ func TestRunHelpShowsSingleInstallAction(t *testing.T) {
 		if !strings.Contains(stdout.String(), want) {
 			t.Fatalf("help is missing %q:\n%s", want, stdout.String())
 		}
+	}
+	if strings.Contains(stdout.String(), "--force") {
+		t.Fatalf("help still publishes retired --force option:\n%s", stdout.String())
 	}
 }
 

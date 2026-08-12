@@ -1,11 +1,5 @@
 # AutoGo 与 Personal Agent Harness 规范
 
-Boundary ID：`autogo-harness-product`
-
-Owner boundary：AutoGo CLI、发行 Harness 资源、安装生命周期和安装后治理能力
-
-Status：active
-
 ## 1. 文档定位
 
 本文定义 AutoGo 当前可交付行为，覆盖：
@@ -13,7 +7,7 @@ Status：active
 - `autogo` 命令行合同；
 - Harness 资源包的组织、加载和完整性校验；
 - Codex 与 Claude Code 的项目安装结果；
-- 安装、更新、冲突保护、事务回滚和多 Agent 共存；
+- 安装、覆盖更新、事务回滚和多 Agent 共存；
 - 安装后 Harness 的治理模型、Progress、Skill、docs 工作域和参考样例；
 - 构建、测试和黑盒验收标准。
 
@@ -35,9 +29,9 @@ AutoGo 必须满足以下目标：
 2. 默认安装 Codex，允许显式选择 Claude Code，并允许二者在同一项目共存；
 3. 将 Harness 正文作为外置资源维护，不把 Skill、治理区块或参考样例嵌入 Go 源码；
 4. 在写入项目之前验证资源身份、路径、文件类型和登记完整性；
-5. 为目标项目一次性提供完整治理区块、25 个 Skill、12 份参考样例、全局 Progress 入口和 10 个 docs 工作区；
-6. 对已有项目采用可重复执行、保留项目内容、保护本地修改的安装策略；
-7. 用项目 Manifest 记录安装 owner 和内容哈希，不建立任务 Runtime 或第二状态机；
+5. 为目标项目一次性提供完整治理区块、24 个 Skill、12 份参考样例、全局 Progress 入口和 10 个 docs 工作区；
+6. 对已有项目采用明确的所有权模型：管理文件覆盖，托管区块只替换区块正文，project seed 只在缺失时创建；
+7. 用项目 Manifest 只记录安装 owner、管理路径和托管区块名称，不保存内容 checksum，也不建立任务 Runtime 或第二状态机；
 8. 仅发行 `zh-CN` Harness；
 9. 支持 macOS 与 Linux 的 amd64、arm64 构建；
 10. 安装和更新只依赖 Go，Skill 内包的辅助脚本只依赖 Python 3 标准库。
@@ -50,7 +44,8 @@ AutoGo 不负责：
 - 提供项目根 `./harness`、`.harness/` 或其他常驻 Runtime；
 - 提供 Work、Doc、Component 或 Progress CRUD；
 - 在安装阶段创建真实 Objective、Plan、Spec、Bug、Review 或业务组件治理文件；
-- 强制 Fast 创建 Objective、Plan、Review、Session Review 或 delivery trace，或强制只读请求创建任何持久制品；
+- 强制 Fast 创建 Objective、Plan 或 Review，强制每次交付创建 Session Review、Journal、delivery trace，或强制只读请求创建任何持久制品；
+- 在目标项目发行 Harness 自检 Skill，或让任务 Skill 检查 Harness 安装、固定文案和元流程完整性；
 - 自动执行生产部署、数据删除、Secret、权限或其他高风险副作用；
 - 替代 Git、CI、测试框架、Issue Tracker 或项目管理平台；
 - 支持 Codex、Claude Code 之外的 Agent；
@@ -159,7 +154,6 @@ autogo -i|--install [options] [target]
 | `--resource-root DIR` | 显式指定 Harness pack 根，用于开发和调试 |
 | `-t`, `--target DIR` | 指定目标项目，默认 `.` |
 | `--dry-run` | 生成完整预览和报告，不创建目录、不写文件 |
-| `--force` | 以当前 catalog 内容替换本地修改过的 AutoGo 管理内容；项目 seed 不受影响 |
 | `-v`, `--version` | 输出 `autogo <VERSION>`，必须单独使用 |
 | `-h`, `--help` | 输出帮助，必须单独使用 |
 
@@ -173,19 +167,16 @@ autogo -i|--install [options] [target]
 2. `AUTOGO_RESOURCE_ROOT`；
 3. `AUTOGO_HOME/harness`；`AUTOGO_HOME` 默认 `$HOME/.autogo`。
 
-资源根不存在、不是目录、路径不安全、Manifest 无效、资源缺失、资源不是普通文件或摘要不匹配时，安装必须失败。资源加载失败发生在目标目录创建之前。
+资源根不存在、不是目录、路径不安全、Manifest 无效、资源缺失、资源不是普通文件或包含未登记内容时，安装必须失败。资源加载失败发生在目标目录创建之前。
 
 ### 5.4 安装报告
 
 成功报告必须包含：
 
 - 目标绝对路径、Agent 和 locale；
-- `complete` 或 `partial` 状态；
-- created、updated、unchanged、removed、local_modified、conflicts 数量；
-- 需要用户处理的本地修改和冲突候选；
+- `complete` 状态；
+- created、updated、unchanged、removed 数量；
 - 根 `PROGRESS.md` 是项目进度入口且重装保留现有内容的提示。
-
-存在本地修改或冲突候选时，安装动作可以成功完成，但报告状态必须为 `partial`。
 
 ## 6. Harness 资源包
 
@@ -212,8 +203,8 @@ harness/
 - `name`：`core`；
 - `default_locale`：`zh-CN`；
 - `supported_locales`：仅 `zh-CN`；
-- 资源总数：68；
-- 资源类型：3 个 block、44 个 file、21 个 seed。
+- 资源总数：65；
+- 资源类型：3 个 block、41 个 file、21 个 seed。
 
 ### 6.2 资源条目
 
@@ -245,7 +236,7 @@ harness/
 - 所有登记资源存在且是普通文件；
 - 资源树不包含 symlink、未登记文件或缺失文件；
 - Agent 路径 token 只出现在允许渲染的位置；
-- 所有 Skill、脚本和参考样例满足当前结构合同。
+- 所有 Skill frontmatter、内包脚本和参考样例满足资源结构合同。
 
 ## 7. Agent Adapter 与项目布局
 
@@ -270,7 +261,7 @@ project/
 │   └── skills/
 │       └── autogo-<name>/
 │           ├── SKILL.md
-│           └── scripts/              # 仅四个 Skill 存在
+│           └── scripts/              # 仅三个 Skill 存在
 ├── .autogo/
 │   ├── README.md
 │   ├── INDEX.md
@@ -294,7 +285,7 @@ project/
     └── specs/{README.md,INDEX.md}
 ```
 
-Agent 原生目录根只能包含 `skills/`。Harness 说明、参考样例、Manifest 和冲突候选必须位于 `.autogo/`。
+Agent 原生目录根只能包含 `skills/`。Harness 说明、参考样例和 Manifest 必须位于 `.autogo/`。
 
 项目安装不得创建：
 
@@ -332,7 +323,7 @@ seed 合同：
 - 路径缺失时以 catalog 内容和模式创建；
 - 路径存在时必须是普通文件；
 - 已有文件的内容和权限无条件保留；
-- 重复安装、`--force` 和安装另一 Agent 都不得覆盖；
+- 重复安装和安装另一 Agent 都不得覆盖；
 - seed 不写入 Agent Manifest，也不由 AutoGo 更新或删除。
 
 ### 8.3 管理文件
@@ -340,13 +331,10 @@ seed 合同：
 对于 catalog 中的 file：
 
 - 路径缺失时创建；
-- 内容等于当前候选时保持不变；
-- 内容等于本 Agent 上次记录哈希时安全更新；
-- 共享文件仍由另一 Agent Manifest 以当前哈希持有时可以安全更新；
-- 无法证明归属的本地修改默认保留；
-- 本地修改与当前候选同时变化时，将候选写入 `.autogo/conflicts/<install-stamp>/<agent>/`；
-- `--force` 可以用当前候选替换本地修改；
-- 当前 catalog 不再包含的管理文件，只有内容仍等于本 Agent 记录哈希且未被另一 Agent 持有时才删除。
+- 内容等于当前资源时保持不变，否则直接覆盖为当前资源；
+- 当前 catalog 不再包含的管理文件直接删除，但仍被另一 Agent Manifest 持有的共享文件保留；
+- 路径为 symlink、目录或其他非普通文件时 fail closed；
+- 不创建备份或冲突候选，不根据旧 checksum 猜测本地修改意图。
 
 ### 8.4 托管区块
 
@@ -360,24 +348,22 @@ seed 合同：
 
 - 保留区块外全部项目内容和文件权限；
 - 拒绝不平衡或重复 marker；
-- 只在当前区块等于上次记录哈希时自动更新；
-- 默认保留本地修改过的区块并生成候选；
-- 在 `--force` 下替换区块正文；
-- 删除不再属于 catalog 的区块时仍保护本地修改和另一 Agent 的共享 owner。
+- 每次安装都用当前资源替换托管区块正文；
+- 删除不再属于 catalog 的区块时移除该区块，但保留区块外内容和另一 Agent 仍持有的共享区块。
 
 ### 8.5 事务与恢复
 
-一次非 dry-run 安装中的 seed、管理文件、托管区块、冲突候选和 Manifest 写入属于同一内存事务。任一步骤失败时，安装器必须按逆序恢复：
+一次非 dry-run 安装中的 seed、管理文件、托管区块、安装后验证和 Manifest 写入属于同一内存事务。任一步骤失败时，安装器必须按逆序恢复：
 
 - 原文件内容和权限；
 - 原有空目录和目录权限；
 - 本轮新建文件和可安全删除的空目录。
 
-安装器不得为事务回滚创建 `.autogo/backups/`。`--dry-run` 必须执行同等发现、判断和报告逻辑，但不创建目标目录或修改任何文件。
+安装器不得为事务回滚创建 `.autogo/backups/`。写入完成后、Manifest 发布前必须验证全部管理文件等于当前资源、全部托管区块正文等于当前资源；失败回滚。`--dry-run` 必须执行同等发现、判断和报告逻辑，但不创建目标目录或修改任何文件。
 
 ### 8.6 Manifest
 
-每个 Agent 的 Manifest 使用 schema `2`，至少记录：
+每个 Agent 的 Manifest 使用 schema `3`，至少记录：
 
 ```text
 owner
@@ -392,7 +378,7 @@ managed_blocks
 notes
 ```
 
-Manifest 只拥有当前 catalog 允许的管理路径和托管区块；`managed_files` 与 `managed_blocks` 的内容哈希必须是合法 SHA-256，用于判断本地修改和安全迁移。Manifest 是安装生命周期元数据，不是 Agent Memory、Progress 或任务编排状态。
+Manifest 只拥有当前 catalog 允许的管理路径和托管区块名称；`managed_files` 是路径列表，`managed_blocks` 是目标路径到区块名称的映射，不保存内容 checksum。schema 1/2 只用于兼容读取和迁移，旧哈希不参与新安装决策。Manifest 是安装生命周期元数据，不是 Agent Memory、Progress 或任务编排状态。
 
 ### 8.7 多 Agent 共存
 
@@ -477,7 +463,7 @@ Plans Checklist
 - 任一 Plan 已开始且仍有未完成 Plan 时，Objective 为 `正在处理`；
 - 全部 Plan 完成时，Objective 为 `已完成`；
 - `Waiting` 时 Objective 保持 `正在处理`，当前 Plan 不勾选，等待原因与精确恢复条件写入产生等待的唯一事实 owner；
-- `Cancelled` 时先写 Journal，再从活动 Progress 移除 Objective，保留 Plan、Commit 和其他事实制品；
+- `Cancelled` 时记录已有资产、未完成事实和清理状态，再从活动 Progress 移除 Objective；跨会话保留有价值时再写 Journal；
 - Progress 不保存 Phase、Item、Spec AC、Evidence、Blocker、Human Gate 或执行过程。
 
 Standard 的每个 Plan 都使用一份 Markdown Checklist：
@@ -490,7 +476,7 @@ Standard 的每个 Plan 都使用一份 Markdown Checklist：
 - Spec 链接只放在相关 Phase；
 - Item 实际完成后才能勾选；
 - 全部 Item 完成并通过当前必要验证后，才能在 Progress 勾选上层 Plan。
-- 新建或实质调整后必须 Plan Review，通过后才执行第一条 Item；Review 对每个 Spec/Design 边界记录 `CREATE | UPDATE | REFERENCE | NOT_NEEDED` 决策矩阵。
+- 新建或实质调整后必须 Plan Review，通过后才执行第一条 Item。
 
 ### 9.4 Fast / Standard 路由
 
@@ -498,15 +484,15 @@ Standard 的每个 Plan 都使用一份 Markdown Checklist：
 Fast = 明确 AND 局部 AND 可逆 AND 可验
 ```
 
-Fast 四项都必须有当前 Evidence。Fast 不创建 Objective、正式 Plan、正式 Review 或 Session Review，也不运行 Standard delivery trace；执行最小改动、定向验证和对账后，由 `autogo-work-journal` 写入 `路由：Fast` 的 delivery，再执行原子 Commit 和 brief。任一条件失效立即升级 Standard。
+Fast 四项都必须有当前 Evidence。Fast 不创建 Objective、正式 Plan 或正式 Review；执行最小改动、定向验证和对账后，直接执行原子 Commit 和 brief。任一条件失效立即升级 Standard。
 
 部署、重部署、滚动更新、重启或通过已有入口应用已批准的镜像和配置，只要不改变产品定义行为，且目标、作用域、恢复与验证明确，就一律使用 Fast；本地、测试、预发或生产环境名称和运行状态变化本身不构成 Standard 信号。产品契约、持久数据语义、跨边界拓扑、外部依赖、Secret、权限、破坏性或不可逆边界变化仍按自身事实判断，不能借“部署”绕过 Standard 或 Human Gate。
 
-Standard 是 Fast 任一条件为否或未知时的持久化路由。第一次写入前建立或确认语义分支，Intake 立即创建 Objective 和至少一份正式 Plan，Plan Review 在第一条 Phase Item 前通过；实现后必须 Change Review，`FAIL` 进入 Reconcile。Change Review 通过后，每个 Plan Commit 前必须依次完成 Session Review、Journal 和 strict delivery trace；再关闭 Plan、原子提交并自动推进同一 Objective 的下一 Plan。
+Standard 是 Fast 任一条件为否或未知时的持久化路由。第一次写入前建立或确认语义分支，Intake 立即创建 Objective 和至少一份正式 Plan，Plan Review 在第一条 Phase Item 前通过；实现后必须 Change Review，`FAIL` 进入 Reconcile。Change Review 通过后，对账必要 Evidence、Progress 与 Git，关闭 Plan、原子提交并自动推进同一 Objective 的下一 Plan。
 
-每份 active Spec/Design 使用稳定 `Boundary ID`、`Owner boundary` 和 `Status`，Plan 只拥有本次决策与变更；`UPDATE` 为默认，`CREATE` 必须证明独立边界，`REFERENCE` 不修改 Target，旧文档首次收编使用 `UPDATE`。真实浏览器、跨组件 smoke、from-zero/restart 或部署后 E2E 在运行前必须由 Plan Item 链接稳定 `SCN-*`；Scenario 保存可复用步骤、交互上下文、显式工具约束和预期，Operation/Review 保存当前 revision Evidence。前端功能、交互、视觉、响应式或真实用户旅程需要 UI Evidence 时，E2E Skill 从当前 Agent 可用能力中选择最小充分的浏览器控制或桌面 UI 控制；显式指定的工具不可替代，能力、授权、认证或环境不足时 `BLOCKED`。delivery trace 对新活动 Plan 的决策矩阵、Target、身份、Git 基线、Diff、active 唯一性和替代链 fail closed，对历史已完成 Plan 只报告 audit warning，不回填伪造制品。
+Spec、Design、Scenario、Journal、Session Review 与 Harness Evolution 只在当前任务确有长期合同、复用、恢复或演进价值时调用，沿用项目既有文档约定，不是固定关闭门禁。前端功能、交互、视觉、响应式或真实用户旅程需要 UI Evidence 时，E2E Skill 从当前 Agent 可用能力中选择最小充分的浏览器控制或桌面 UI 控制；显式指定的工具不可替代，能力、授权、认证或环境不足时 `BLOCKED`。
 
-根治理区块使用 `Observe → Understand → Decide → Act → Verify → Reconcile → Close` 作为每个 Phase Item、修复和恢复动作的内层工程循环，并维护一张精简 Skill graph。graph 表达 Fast 的 Journal 收口与升级边界、Standard 固定门禁、能力分组、部署顺序、失败回流和多 Plan 推进，不复制各 Skill 的细分触发条件。
+根治理区块使用 `Observe → Understand → Decide → Act → Verify → Reconcile → Close` 作为每个 Phase Item、修复和恢复动作的内层工程循环，并维护一张精简 Skill graph。graph 表达 Fast 收口与升级边界、Standard 固定门禁、能力分组、部署顺序、失败回流和多 Plan 推进，不复制各 Skill 的细分触发条件。
 
 Standard 不使用风险分数或等级，直接从实际信号选择控制：目标未知时调查，跨组件/公共契约/数据语义时做系统与兼容验证，并发容量时验证阈值和恢复，新增或切换外部依赖、跨边界拓扑或未知环境变化时检查超时幂等与降级，Secret/权限时安全审查，未获授权的生产动作、破坏性、计费或公开影响时准备 Diff、备份、止损、回滚和 Human Gate，普通局部风险使用定向测试。部署类型和目标环境本身不替代这些事实判断。
 
@@ -514,7 +500,7 @@ Standard 不使用风险分数或等级，直接从实际信号选择控制：�
 
 ### 10.1 Skill 清单
 
-当前安装 25 个完整 Skill：
+当前安装 24 个完整 Skill：
 
 ```text
 入口与恢复
@@ -550,7 +536,6 @@ Standard 不使用风险分数或等级，直接从实际信号选择控制：�
 
 Harness
   autogo-harness-init
-  autogo-harness-validate
   autogo-harness-evolve
   autogo-rally
 ```
@@ -570,14 +555,12 @@ assets/
 
 不得安装多个 Skill 共享的 `internal/` 辅助目录。
 
-当前五个可执行脚本为：
+当前三个可执行脚本为：
 
 | Owner Skill | 脚本 | 职责 |
 |---|---|---|
-| `autogo-change-close` | `scripts/validate_delivery_trace.py` | 在 Standard Commit 前校验 Spec/Design 决策矩阵、Target、身份、Git Diff、active 唯一性、替代链、Scenario、Journal、Session Review 与 Index trace；历史回放只报告 warning |
 | `autogo-doc-index` | `scripts/build_index.py` | 根据 Markdown 文件名和一级标题更新 docs `INDEX.md` 托管区块 |
 | `autogo-instruction-resolve` | `scripts/resolve_agents.py` | 根据受影响路径列出应加载的 Agent 治理文件 |
-| `autogo-harness-validate` | `scripts/validate_harness.py` | 校验项目 Harness、Progress、Skill、参考样例和 docs 结构 |
 | `autogo-rally` | `scripts/rally.py` | 在排除真实 Blocker 后输出一句短促鼓励 |
 
 脚本只使用 Python 标准库，不拥有风险、路由、状态或完成判断权。Python 不可用时，Agent 必须直接完成等价操作。
@@ -639,10 +622,10 @@ project/project-context.md
 1. 所有资源源路径和项目目标路径均经过规范化与根边界校验；
 2. 已有管理路径的任一层包含 symlink 时拒绝操作；
 3. 只读取普通资源文件，只写普通目标文件；
-4. 资源摘要不匹配时 fail closed；
+4. 资源树包含未登记、缺失或非普通文件时 fail closed；
 5. Manifest 不能认领 catalog 之外的项目文件或区块；
-6. 本地修改默认保留，覆盖必须由显式 `--force` 授权；
-7. `--force` 不取得 project seed 的所有权；
+6. 管理文件和托管区块正文按当前资源覆盖，project seed 与托管区块外内容保持项目所有权；
+7. 安装后结果验证失败时必须在 Manifest 发布前回滚；
 8. 事务失败必须恢复本轮开始前状态；
 9. dry-run 不得产生文件系统副作用；
 10. 安装一个 Agent 不得消费另一 Agent 的专属 owner；
@@ -654,12 +637,12 @@ project/project-context.md
 AutoGo 交付满足以下条件才算完成：
 
 1. CLI、资源包、Adapter、安装器和 Harness 内容使用同一套当前语义；
-2. 资源 catalog 与所有登记文件摘要一致；
+2. 资源 catalog 与资源树的路径、类型和登记关系一致；
 3. Codex 与 Claude Code 均能获得完整且相互隔离的原生 Skill；
-4. 项目共享内容可安全共存，seed 和本地修改得到保护；
+4. 项目共享内容可安全共存，seed 和托管区块外内容得到保护；
 5. 重复安装结果幂等；
-6. 冲突、force、dry-run、symlink、损坏资源和事务失败路径有当前测试；
-7. Progress、正式 Plan、Skill 路由和 docs 边界通过结构校验；
+6. 覆盖、dry-run、symlink、损坏资源、迁移和事务失败路径有当前测试；
+7. Progress、正式 Plan、Skill 路由和 docs 边界由源仓库测试覆盖，不向目标项目发行 Harness 自检；
 8. macOS/Linux 的 amd64、arm64 构建通过；
 9. 黑盒验收只通过已安装二进制和已安装资源包运行；
 10. 未验证范围被明确报告，不用非当前结果替代当前证据。
@@ -672,45 +655,45 @@ AutoGo 交付满足以下条件才算完成：
 - AC-CLI-002：默认 Agent 为 Codex，显式 Claude Code 可安装，未知 Agent 被拒绝。
 - AC-CLI-003：`zh`、`zh_CN` 和 `zh-CN` 解析为 `zh-CN`，其他语言被拒绝。
 - AC-CLI-004：资源根遵循显式参数、环境变量、个人安装目录的优先级。
-- AC-CLI-005：资源缺失、损坏、路径不安全、symlink 或摘要不匹配时拒绝安装。
+- AC-CLI-005：资源缺失、未登记、路径不安全、symlink 或非普通文件时拒绝安装。
 - AC-CLI-006：dry-run 对存在和不存在的 target 都不写入。
-- AC-RES-001：catalog 固定包含 3 个 block、44 个 file、21 个 seed。
-- AC-RES-002：25 个 Skill、5 个脚本和 12 份参考样例均由 catalog 登记。
+- AC-RES-001：catalog 固定包含 3 个 block、41 个 file、21 个 seed。
+- AC-RES-002：24 个 Skill、3 个脚本和 12 份参考样例均由 catalog 登记。
 - AC-RES-003：资源树不存在未登记文件、缺失文件和非法路径。
 
 ### 14.2 项目安装
 
 - AC-INS-001：Codex 只创建 `.agents/skills/` 和 Codex 治理文件，不创建 `.claude/`。
 - AC-INS-002：Claude Code 只创建 `.claude/skills/` 和 Claude 治理文件，不创建 `.agents/`。
-- AC-INS-003：Agent 原生目录包含 25 个 `SKILL.md` 和 5 个内包 Python 脚本，根下只有 `skills/`。
+- AC-INS-003：Agent 原生目录包含 24 个 `SKILL.md` 和 3 个内包 Python 脚本，根下只有 `skills/`。
 - AC-INS-004：`.autogo/` 包含共享说明、12 份参考样例和当前 Agent Manifest，不包含 `backups/`、workflows 或 Progress 副本。
 - AC-INS-005：根 `PROGRESS.md` 与 20 个 docs seed 在缺失时创建，真实 Objectives 区域为空。
 - AC-INS-006：安装不创建 Runtime、WORKGRAPH、真实任务制品或业务组件治理文件。
-- AC-INS-007：重复安装保持幂等；seed 的内容和权限在普通重装及 force 下保持不变。
+- AC-INS-007：重复安装保持幂等；seed 的内容和权限在重装下保持不变。
 - AC-INS-008：同一项目安装两个 Agent 后，两个 Manifest、两个 Skill 根和一份共享 Progress 同时存在。
 
 ### 14.3 更新与恢复
 
-- AC-UPD-001：未修改的管理文件和区块可以更新。
-- AC-UPD-002：本地修改默认保留；存在当前候选变化时生成 `.autogo/conflicts/` 候选。
-- AC-UPD-003：force 替换管理内容，但不创建持久化备份、不覆盖 seed。
-- AC-UPD-004：不再属于 catalog 的管理内容只在 owner 哈希匹配且未被另一 Agent 持有时删除。
+- AC-UPD-001：管理文件和托管区块正文每次安装都收敛到当前资源。
+- AC-UPD-002：托管区块外内容和已有 project seed 内容、权限保持不变。
+- AC-UPD-003：安装不创建持久化备份或冲突候选。
+- AC-UPD-004：不再属于 catalog 的管理内容在未被另一 Agent 持有时删除。
 - AC-UPD-005：任一步骤失败后恢复文件、权限和原有空目录。
-- AC-UPD-006：Manifest 路径逃逸、未知 owner、未知管理路径和非法哈希均被拒绝。
+- AC-UPD-006：Manifest 路径逃逸、未知 owner 和未知管理路径均被拒绝；schema 1/2 可兼容迁移到无哈希 schema 3。
 
 ### 14.4 Harness 行为
 
-- AC-HAR-001：根治理区块覆盖 Trigger、Fast / Standard、内层工程循环、Skill graph、Objective / 正式 Plan、Plan Review、Change Review、Session Review、Journal、delivery trace、Evidence、Reconcile、Human Gate、Waiting、Cancelled 和完成定义。
+- AC-HAR-001：根治理区块覆盖 Trigger、Fast / Standard、内层工程循环、Skill graph、Objective / 正式 Plan、Plan Review、Change Review、Evidence、Reconcile、Human Gate、Waiting、Cancelled 和完成定义。
 - AC-HAR-002：Progress 只包含规则、格式样例和 Objective 区域，不包含独立 Plans/Specs/Blockers/Evidence 章节。
 - AC-HAR-003：正式 Plan 使用单文件 Phase Checklist，不保存执行过程、Evidence 或额外状态。
 - AC-HAR-004：Skill frontmatter 只包含匹配目录名的 `name` 和 `description`。
 - AC-HAR-005：Skill 内不重复根路由章节，不引用另一 Agent 的原生目录。
 - AC-HAR-006：参考样例不存在 `.tmpl`、双花括号变量、开头 Front Matter 和空章节。
-- AC-HAR-007：严格 Harness 校验对完整安装输出 `0 errors, 0 warnings`。
+- AC-HAR-007：`autogo -i` 在同一事务内验证管理文件和托管区块安装结果；失败回滚，安装后不依赖 Harness 自检 Skill。
 - AC-HAR-008：共同资源和全部 Skill 不包含会影响路由的历史风险等级，也不允许“Standard 可无正式 Plan”或普通失败自动回滚语义。
 - AC-HAR-009：Codex `AGENTS.md` 与 Claude Code `CLAUDE.md` 从同一 ROOT-CONTRACT 渲染，除 Host Adapter token 外正文一致。
-- AC-HAR-010：delivery trace 对新活动 Plan 缺少四态决策、Target 身份、可验证 Git Diff、active 唯一性、`SCN-*`、Journal 或 Session Review 时 fail closed；历史已完成 Plan 只返回 audit warning。
-- AC-HAR-011：Fast 与 Standard 都在 Commit 前调用 `autogo-work-journal`；Fast Journal 不依赖 Objective、Plan、Review、Session Review 或 Standard delivery trace。
+- AC-HAR-010：Change Review 与 Close 只检查当前用户任务、必要 Evidence、Progress 和 Git，不检查 Harness 安装、固定 Skill 文案或无关元流程制品。
+- AC-HAR-011：Session Review、Journal 和 Harness Evolution 只在当前任务确有复盘、恢复或演进价值时调用，不是 Commit 门禁。
 - AC-HAR-012：真实 UI E2E 能自主识别前端验收信号，按显式约束和场景选择 Agent-neutral 的浏览器或桌面 UI 控制能力；必需能力、授权、认证或环境不足时 fail closed，真实 PASS 保留可见结果与 console/page/network、API/后台和清理 Evidence。
 - AC-HAR-013：不改变产品定义行为且明确、局部、可逆、可验的部署一律使用 Fast；部署类型、目标环境和受控运行状态变化不自动触发 Standard，独立的契约、数据、拓扑、依赖、安全、破坏性与不可逆风险仍 fail closed。
 

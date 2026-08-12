@@ -31,9 +31,6 @@
 - **Brief**：面向用户的短摘要，链接资产，不直接投递原始草稿或日志。
 - **Waiting**：等待批准、权限、凭证、外部事件或真实 Blocker 的可恢复状态。
 - **Cancelled**：用户明确取消后的终态，不等同于失败或完成。
-- **Boundary ID**：Spec/Design 长期语义边界的稳定 kebab-case 标识，不随 Plan、文件编号或重命名变化。
-- **Owner boundary**：一份 Spec/Design 唯一拥有的长期产品能力、用户行为或系统职责。
-- **Artifact decision**：按 `Boundary ID × Spec/Design` 记录的 `CREATE | UPDATE | REFERENCE | NOT_NEEDED` 四态影响决策。
 
 ## 已确认的工作方式
 
@@ -49,16 +46,13 @@
 - Human Gate push right，并提供推荐、依据、影响、权衡、风险、可逆性、精确动作和资产链接。
 - 每个 Plan 完成后更新 Progress 并创建原子 Commit；run 自动继续到整个 Objective 完成。
 - merge、rebase、push、PR 和共享历史改写需要额外明确授权。
-- `Waiting` 保持 Objective `正在处理`；`Cancelled` 写 Journal 后从活动 Progress 移除。
+- `Waiting` 保持 Objective `正在处理`；`Cancelled` 记录取消事实后从活动 Progress 移除，跨会话恢复有价值时再写 Journal。
 - 并行或委派由执行 Agent 判断，主 Agent 始终拥有最终集成与验证责任。
-- Spec/Design 是长期边界 owner，Plan 只拥有本次决策和变更；`UPDATE` 为默认，`CREATE` 必须证明新的独立边界。
-- Spec 与 Design 正交判断；Plan Review 可以记录多目标决策矩阵，Change Review 做语义对账，strict close 对决策与 Diff fail closed。
-- 没有稳定身份的旧文档采用触碰即迁移；首次收编使用 `UPDATE`，完成后才能被后续 Plan `REFERENCE`。
+- Spec/Design 只在行为合同或架构需要跨实现长期维护时创建；已有 owner 优先更新或引用，局部变更不制造文档。
+- Scenario、Journal、Session Review 与 Harness Evolution 同样按实际复用、恢复或演进价值调用，不是固定 Commit 门禁。
 
-## 当前设计输入与实施边界
+## 当前实施边界
 
-- `AGENTS-draft.md` 是新目标合同的设计输入；现有根 `AGENTS.md` 仍是旧语义，后续实现不能把两者当作并行真理源。
-- 本轮只规格化 workflow，不修改 `AGENTS-draft.md`、`AGENTS.md` 或任何 Skill。
-- 后续实现时，`AGENTS.md` 负责全局合同，Skills 负责局部能力；相关 Skills 必须适配新合同，而不是保留历史实现。
-- AutoGo 的共同规范资源应生成一致的 Codex `AGENTS.md` 与 Claude Code `CLAUDE.md`，不能手工维护两套分叉正文。
-- 项目变更交付 workflow 见 `workflows/project-change-delivery.md`；Spec/Design 长期 owner 与生命周期子循环见 `workflows/spec-design-lifecycle.md`。
+- `AGENTS.md` 负责全局合同，Skills 负责局部能力；安装后的 Skill 不检查 Harness 安装或元流程完整性。
+- AutoGo 的共同规范资源生成一致的 Codex `AGENTS.md` 与 Claude Code `CLAUDE.md`，不能手工维护两套分叉正文。
+- 项目变更交付 workflow 见 `workflows/project-change-delivery.md`；Spec/Design 的按需使用边界见 `workflows/spec-design-lifecycle.md`。

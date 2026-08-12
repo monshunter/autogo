@@ -7,12 +7,12 @@
 ## 制品与命名
 
 - 正式制品使用 `SPEC-<编号>.md` 或项目已有稳定领域文件名，并记录稳定 AC ID。
-- 每份 active Spec 声明稳定 `Boundary ID`、一句话 `Owner boundary` 和 `Status`；同一个 Boundary 只能有一份 active Spec。
-- Plan Review 使用 `CREATE | UPDATE | REFERENCE | NOT_NEEDED` 决策矩阵；Plan 只拥有本次决策与变更，`Created by Plan` 只记录来源。
+- 身份、状态和替代关系沿用项目既有文档约定；没有既有约定时保持最小结构。
+- 只在行为合同需要跨实现长期存在时创建或更新，已有代码、测试或契约足够时不制造重复 Spec。
 
 ## 生命周期与归档
 
-使用 `draft → review → active → superseded`；旧文档首次被使用时以 `UPDATE` 补充稳定身份，不批量迁移；被替代内容保留新 owner 指向。
+沿用项目既有生命周期；被替代内容保留新 owner 指向，不为统一格式批量迁移。
 
 ## 负责的 Skills
 

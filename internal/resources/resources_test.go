@@ -44,12 +44,12 @@ func Seeds() []Seed {
 
 func TestCatalogShapeAndContent(t *testing.T) {
 	files := Files()
-	if got, want := len(files), 44; got != want {
+	if got, want := len(files), 41; got != want {
 		t.Fatalf("Files() count = %d, want %d", got, want)
 	}
 
 	wantKinds := map[string]int{
-		"skills/":    30,
+		"skills/":    27,
 		"templates/": 12,
 	}
 	gotKinds := map[string]int{}
@@ -137,7 +137,6 @@ func TestCatalogShapeAndContent(t *testing.T) {
 		"skills/autogo-doc-index/scripts/build_index.py",
 		"skills/autogo-rally/scripts/rally.py",
 		"skills/autogo-instruction-resolve/scripts/resolve_agents.py",
-		"skills/autogo-harness-validate/scripts/validate_harness.py",
 	} {
 		if _, ok := seen[requiredPath]; !ok {
 			t.Errorf("required asset is missing: %q", requiredPath)
@@ -285,9 +284,6 @@ func TestSkillRoutingLivesOnlyInRootContract(t *testing.T) {
 		"autogo-plan-write<br/>至少一份正式 Plan",
 		"按 description 与当前事实调用所需能力",
 		"autogo-deploy<br/>预检 / Human Gate / 部署后验证",
-		"autogo-session-review<br/>NO_EVOLUTION 或 EVO",
-		"autogo-work-journal<br/>Fast delivery",
-		"autogo-work-journal<br/>Commit 前恢复上下文",
 		"从最近仍然必要的 Plan Review",
 		"单个 Skill 只拥有局部能力判断",
 	} {
@@ -319,12 +315,12 @@ func TestSkillRoutingLivesOnlyInRootContract(t *testing.T) {
 		}
 	}
 
-	if got, want := skillCount, 25; got != want {
+	if got, want := skillCount, 24; got != want {
 		t.Fatalf("skill count = %d, want %d", got, want)
 	}
 }
 
-func TestProgressTracksOnlyObjectivesAndPlans(t *testing.T) {
+func TestPublishedWorkflowBoundaries(t *testing.T) {
 	assets := make(map[string]string)
 	for _, asset := range Files() {
 		assets[asset.Path] = asset.Content
@@ -342,35 +338,10 @@ func TestProgressTracksOnlyObjectivesAndPlans(t *testing.T) {
 	}
 	for _, required := range []string{
 		"Fast = 明确 AND 局部 AND 可逆 AND 可验",
-		"不因操作类型、目标环境或运行状态变化自动进入 Standard",
-		"已在准入时确认的受控运行状态更新不是升级理由",
-		"实施最小改动或行为不变部署",
-		"不创建 Objective、正式 Plan 或正式 Review",
-		"Fast 不创建 Objective",
 		"Observe → Understand → Decide → Act → Verify → Reconcile → Close",
-		"autogo-change-intake<br/>Objective / Scope",
 		"autogo-plan-write<br/>至少一份正式 Plan",
-		"按 description 与当前事实调用所需能力",
 		"autogo-change-review",
-		"Reconcile 到对应 owner",
-		"autogo-deploy<br/>预检 / Human Gate / 部署后验证",
-		"autogo-session-review<br/>NO_EVOLUTION 或 EVO",
-		"autogo-work-journal<br/>Fast delivery",
-		"autogo-work-journal<br/>Commit 前恢复上下文",
-		"CREATE | UPDATE | REFERENCE | NOT_NEEDED",
-		"Type | Boundary ID | Decision | Target | Reason",
-		"同类型每个 Boundary 最多一个 active owner",
-		"SCN-*",
 		"autogo-change-close",
-		"从最近仍然必要的 Plan Review",
-		"立即创建至少一份 `PLAN-<编号>.md`",
-		"第一条 Phase Item 执行前通过 Plan Review",
-		"实现和定向验证后的 Change Review",
-		"`FAIL`：定位不一致，修订对应 owner",
-		"普通失败不自动回滚",
-		"`Waiting` 时 Objective 保持 `正在处理`",
-		"`Cancelled` 时先在 Journal 记录取消",
-		"自动选择同一 Objective 的下一未完成 Plan",
 		"Plan 和 `PROGRESS.md` 不写 Evidence",
 	} {
 		if !strings.Contains(rootContract, required) {
@@ -378,28 +349,49 @@ func TestProgressTracksOnlyObjectivesAndPlans(t *testing.T) {
 		}
 	}
 	for _, forbidden := range []string{
-		"R0", "R1", "R2", "R3",
-		"不改变公共契约、持久数据语义、依赖、运行环境、安全权限或生产状态",
-		"需要正式 Plan 时",
-		"需要正式 Plan?",
-		"正式 Plan 存在时",
-		"回写结果 / Evidence / PROGRESS.md",
-		"失败立即回滚",
+		"autogo-harness-validate",
+		"validate_delivery_trace.py",
+		"delivery trace",
+		"CREATE | UPDATE | REFERENCE | NOT_NEEDED",
+		"Type | Boundary ID | Decision | Target | Reason",
+		"autogo-work-journal<br/>Fast delivery",
+		"autogo-session-review<br/>NO_EVOLUTION 或 EVO",
 	} {
 		if strings.Contains(rootContract, forbidden) {
-			t.Errorf("root lifecycle contract retains obsolete rule %q", forbidden)
+			t.Errorf("root lifecycle contract retains obsolete Harness gate %q", forbidden)
 		}
 	}
 
-	assertAssetContains := func(path string, required ...string) {
-		t.Helper()
+	if _, ok := assets["skills/autogo-harness-validate/SKILL.md"]; ok {
+		t.Fatal("Harness self-validation Skill is still published")
+	}
+	if _, ok := assets["skills/autogo-change-close/scripts/validate_delivery_trace.py"]; ok {
+		t.Fatal("delivery trace helper is still published")
+	}
+	for path, required := range map[string][]string{
+		"skills/autogo-change-close/SKILL.md": {
+			"不检查 Harness 安装、Skill 文案或固定的元流程制品",
+			"Journal、Session Review 或 Harness Evolution",
+		},
+		"skills/autogo-work-journal/SKILL.md": {
+			"普通 Fast/Standard Commit 默认不调用",
+			"若 Git、Plan、Review 或 Operation 已足够，停止且不创建 Journal",
+		},
+		"skills/autogo-session-review/SKILL.md": {
+			"普通 Plan/Commit 默认不调用",
+			"不因 Standard、Close 或 Commit 自动开始",
+		},
+		"skills/autogo-harness-init/SKILL.md": {
+			"不检查 Harness 自身的安装内容或固定文案",
+		},
+	} {
 		content, ok := assets[path]
 		if !ok {
-			t.Fatalf("required lifecycle asset is missing: %q", path)
+			t.Fatalf("required asset is missing: %q", path)
 		}
 		for _, token := range required {
 			if !strings.Contains(content, token) {
-				t.Errorf("lifecycle asset %q does not contain %q", path, token)
+				t.Errorf("asset %q does not contain %q", path, token)
 			}
 		}
 	}
@@ -411,112 +403,23 @@ func TestProgressTracksOnlyObjectivesAndPlans(t *testing.T) {
 			break
 		}
 	}
-	for _, required := range []string{
-		"## 使用规则", "## 格式样例", "## Objectives", "ID: OBJ-001", "Objective: 完成示例功能", "Status: 正在处理", "Plans:",
-		"- [x] [PLAN-001：完成基础实现](docs/plans/PLAN-001.md)", "- [ ] [PLAN-002：完成验证与收口](docs/plans/PLAN-002.md)",
-		"`还没开始`", "`正在处理`", "`已完成`", "追加一个 Objective 区块",
-	} {
+	for _, required := range []string{"## 使用规则", "## 格式样例", "## Objectives", "Plans:"} {
 		if !strings.Contains(progress, required) {
 			t.Errorf("root PROGRESS.md seed does not contain %q", required)
 		}
 	}
-	if rules, example, objectives := strings.Index(progress, "## 使用规则"), strings.Index(progress, "## 格式样例"), strings.Index(progress, "## Objectives"); !(rules < example && example < objectives) {
-		t.Errorf("root PROGRESS.md sections are not ordered as rules, example, Objectives")
-	}
 	if objectives := strings.Index(progress, "## Objectives"); objectives < 0 || strings.TrimSpace(progress[objectives+len("## Objectives"):]) != "" {
-		t.Errorf("root PROGRESS.md seed must keep the real Objectives area empty")
+		t.Error("root PROGRESS.md seed must keep the real Objectives area empty")
 	}
-	for _, forbidden := range []string{
-		"## Plans", "| ID | Objective", "## Specs", "## Blockers", "## Evidence", "Current Spec", "Spec IDs", "AC / Evidence", "Next Action", "Human Gate",
-	} {
-		if strings.Contains(progress, forbidden) {
-			t.Errorf("root PROGRESS.md seed contains Plan-internal detail %q", forbidden)
-		}
-	}
-	assertAssetContains(
-		"templates/documents/plan.md",
-		"## 目标与范围", "## Phase 1：", "- [ ] 1.1 ", "## Phase 3：",
-	)
 	plan := assets["templates/documents/plan.md"]
-	for _, forbidden := range []string{"## 子 Spec 与依赖", "## 执行步骤", "## 核对清单", "PLAN-ITEM", "Evidence", "恢复点", "Checkpoint", "Done When", "失败处理", "逐项回滚"} {
+	for _, required := range []string{"## 目标与范围", "## Phase 1：", "- [ ] 1.1 "} {
+		if !strings.Contains(plan, required) {
+			t.Errorf("Plan reference example does not contain %q", required)
+		}
+	}
+	for _, forbidden := range []string{"Evidence", "Checkpoint", "Done When"} {
 		if strings.Contains(plan, forbidden) {
-			t.Errorf("Plan reference example contains retired execution-control content %q", forbidden)
-		}
-	}
-	assertAssetContains(
-		"templates/documents/spec.md",
-		"Boundary ID：", "Owner boundary：", "Status：active", "Created by Plan：", "AC-001", "## 验收证据",
-	)
-	assertAssetContains("templates/documents/design.md", "Boundary ID：", "Owner boundary：", "Status：active", "Created by Plan：")
-	assertAssetContains("templates/documents/review.md", "## Spec/Design decision matrix", "Type | Boundary ID | Decision | Target | Reason", "CREATE | UPDATE | REFERENCE | NOT_NEEDED")
-	assertAssetContains("templates/documents/scenario.md", "# SCN-001：", "关联验收：", "## 交互能力", "显式工具约束：", "## 自动化入口", "后台状态：")
-	assertAssetContains("templates/documents/journal.md", "记录类型：delivery", "路由：Standard", "Fast 使用相同公共章节", "Session Review：NO_EVOLUTION", "## 预期 Commit subject")
-	assertAssetContains(
-		"skills/autogo-harness-validate/scripts/validate_harness.py",
-		"ROOT_WORKFLOW_MARKERS", "DOCS_WORKFLOW_MARKERS", "SKILL_WORKFLOW_MARKERS", "ROOT_RETIRED_RISK", "REFERENCE_EXAMPLE",
-	)
-
-	for _, skill := range []string{
-		"autogo-harness-init",
-		"autogo-change-intake",
-		"autogo-work-continue",
-		"autogo-investigate",
-		"autogo-spec-write",
-		"autogo-spec-review",
-		"autogo-solution-design",
-		"autogo-design-review",
-		"autogo-plan-write",
-		"autogo-plan-review",
-		"autogo-change-implement",
-		"autogo-tdd",
-		"autogo-change-review",
-		"autogo-env-manage",
-		"autogo-e2e-run",
-		"autogo-deploy",
-		"autogo-session-review",
-		"autogo-work-journal",
-		"autogo-change-close",
-	} {
-		assertAssetContains("skills/"+skill+"/SKILL.md", "Progress")
-	}
-	assertAssetContains("skills/autogo-change-intake/SKILL.md", "Fast 也不调用本 Skill", "至少一份正式 Plan", "第一条 Phase Item")
-	assertAssetContains("skills/autogo-plan-write/SKILL.md", "不能把正式 Plan 视为可选", "## Phase N：标题", "Review 通过前不执行第一条 Item")
-	assertAssetContains("skills/autogo-plan-review/SKILL.md", "才允许执行第一条 Item", "实质调整后必须重新审查", "CREATE | UPDATE | REFERENCE | NOT_NEEDED", "Boundary ID", "默认使用 `UPDATE`")
-	assertAssetContains("skills/autogo-spec-write/SKILL.md", "Boundary ID", "Created by Plan", "REFERENCE", "同一个 `Boundary ID` 最多一份 active Spec")
-	assertAssetContains("skills/autogo-spec-review/SKILL.md", "CREATE | UPDATE | REFERENCE | NOT_NEEDED", "active/superseded", "同类型 active 唯一性")
-	assertAssetContains("skills/autogo-solution-design/SKILL.md", "CREATE | UPDATE | REFERENCE | NOT_NEEDED", "Boundary ID", "Plan 不成为长期 Design owner")
-	assertAssetContains("skills/autogo-design-review/SKILL.md", "CREATE | UPDATE | REFERENCE | NOT_NEEDED", "active/superseded", "同类型 active 唯一性")
-	assertAssetContains("skills/autogo-change-implement/SKILL.md", "Fast 未创建 Objective、Plan、Review 或 Session Review", "Standard 的 Progress 与正式制品事实一致", "Fast 与 Standard 的 Journal")
-	assertAssetContains("skills/autogo-tdd/SKILL.md", "Red/Green", "Fast 只保留测试 Evidence")
-	assertAssetContains("skills/autogo-change-review/SKILL.md", "进入 Reconcile", "不因普通失败自动回滚", "standalone Review-only", "项目状态也完全只读", "SCN-*", "实际交互能力", "显式工具约束")
-	assertAssetContains("skills/autogo-e2e-run/SKILL.md", "前端功能验收", "显式工具约束", "不得静默替换", "浏览器控制", "桌面 UI 控制", "同一 `SCN-*`")
-	assertAssetContains("skills/autogo-work-continue/SKILL.md", "Fast 使用用户授权和轻量目标", "Standard 才读取 Progress", "Fast 不创建、恢复或要求 Objective、Plan、Review 和 Standard trace", "新的独立 Fast 请求没有因历史 Objective、Plan 或部署记录升级 Standard", "最近一次 Plan Review", "存在下一 Plan 时立即继续")
-	assertAssetContains("skills/autogo-session-review/SKILL.md", "NO_EVOLUTION | OBSERVATION | CANDIDATE | PROPOSAL", "每个 Standard Commit 前")
-	assertAssetContains("skills/autogo-work-journal/SKILL.md", "记录类型为 `delivery`、`handoff` 或 `cancel`", "路由：Fast | Standard", "Fast 不创建或要求 Objective、Plan、Review、Session Review 或 delivery trace", "Session Review：NO_EVOLUTION", "不回填 Commit hash")
-	if strings.Contains(assets["skills/autogo-work-journal/SKILL.md"], "Fast 默认不调用") {
-		t.Error("work-journal still excludes Fast")
-	}
-	assertAssetContains("skills/autogo-change-close/SKILL.md", "Waiting", "Cancelled", "下一未完成 Plan", "原子 Commit", "Fast 直接按根合同对账", "validate_delivery_trace.py", "--mode strict")
-	assertAssetContains("skills/autogo-change-close/scripts/validate_delivery_trace.py", "DECISION_MATRIX_MISSING", "UPDATE_DIFF_MISMATCH", "ACTIVE_OWNER_DUPLICATE", "SUPERSEDED_TARGET_INVALID", "SCENARIO_LINK_MISSING", "JOURNAL_DELIVERY_MISSING", "SESSION_REVIEW_MISSING")
-	assertAssetContains("skills/autogo-env-manage/SKILL.md", "Fast 从用户授权和轻量目标读取环境操作", "不因调用本 Skill 自动升级 Standard", "Fast 不创建或要求 Objective、Plan、Review 或 Standard 环境制品")
-	assertAssetContains("skills/autogo-deploy/SKILL.md", "调用本 Skill 不自动进入 Standard", "Fast 从用户授权和轻量目标读取部署任务", "不改变产品定义行为", "普通失败不自动回滚", "真实状态受损")
-
-	closeSteps := strings.SplitN(assets["skills/autogo-change-close/SKILL.md"], "## 执行步骤", 2)
-	if len(closeSteps) != 2 {
-		t.Fatal("change-close has no execution steps")
-	}
-	previous := -1
-	for _, marker := range []string{"autogo-session-review", "autogo-work-journal", "--mode strict", "原子 Commit"} {
-		position := strings.Index(closeSteps[1], marker)
-		if position < 0 || position <= previous {
-			t.Errorf("change-close marker %q is missing or out of order", marker)
-		}
-		previous = position
-	}
-	for _, marker := range []string{"`handoff`", "`cancel`", "不得继续 Journal 或 Commit"} {
-		combined := assets["skills/autogo-change-close/SKILL.md"] + assets["skills/autogo-session-review/SKILL.md"] + assets["skills/autogo-work-journal/SKILL.md"]
-		if !strings.Contains(combined, marker) {
-			t.Errorf("Standard close replay marker is missing: %q", marker)
+			t.Errorf("Plan reference example contains retired execution detail %q", forbidden)
 		}
 	}
 }
@@ -583,7 +486,7 @@ func TestSkillNamesFollowAgentSkillsSpecification(t *testing.T) {
 		"{{AGENT_DIR}}", ".agent-test",
 		"{{INSTRUCTIONS_FILE}}", "INSTRUCTIONS.md",
 	)
-	legacyNames := make([]string, 0, 25)
+	legacyNames := make([]string, 0, 24)
 	for _, asset := range Files() {
 		if !strings.HasPrefix(asset.Path, "skills/") || !strings.HasSuffix(asset.Path, "/SKILL.md") {
 			continue
@@ -640,7 +543,7 @@ func TestSkillNamesFollowAgentSkillsSpecification(t *testing.T) {
 		}
 		legacyNames = append(legacyNames, strings.TrimPrefix(skillName, "autogo-"))
 	}
-	if got, want := len(legacyNames), 25; got != want {
+	if got, want := len(legacyNames), 24; got != want {
 		t.Fatalf("skill count = %d, want %d", got, want)
 	}
 

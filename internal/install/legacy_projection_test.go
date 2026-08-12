@@ -163,12 +163,9 @@ func TestLegacyProjectionMigrationResumesAfterNoMigrateRun(t *testing.T) {
 		t.Fatalf("Codex no-migrate run changed old skill to %q", got)
 	}
 
-	second, err := Install(Options{Target: root, Agent: "codex", AutogoVersion: integrationVersion})
+	_, err = Install(Options{Target: root, Agent: "codex", AutogoVersion: integrationVersion})
 	if err != nil {
 		t.Fatal(err)
-	}
-	if second.Partial() {
-		t.Fatalf("resumed Codex migration remained partial: %#v", second)
 	}
 	assertNotExists(t, filepath.Join(root, ".agents", "skills", "spec-write", "SKILL.md"))
 	codexSkill := string(readTestFile(t, filepath.Join(root, ".agents", "skills", "autogo-spec-write", "SKILL.md")))
@@ -189,12 +186,9 @@ func TestLegacyProjectionMigrationResumesAfterNoMigrateRun(t *testing.T) {
 		t.Fatalf("Codex migration consumed Claude bridge: %q", got)
 	}
 
-	third, err := Install(Options{Target: root, Agent: "claude-code", AutogoVersion: integrationVersion})
+	_, err = Install(Options{Target: root, Agent: "claude-code", AutogoVersion: integrationVersion})
 	if err != nil {
 		t.Fatal(err)
-	}
-	if third.Partial() {
-		t.Fatalf("resumed Claude migration remained partial: %#v", third)
 	}
 	assertNotExists(t, filepath.Join(root, ".claude", "skills", "spec-write", "SKILL.md"))
 	claudeSkill := string(readTestFile(t, filepath.Join(root, ".claude", "skills", "autogo-spec-write", "SKILL.md")))

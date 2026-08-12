@@ -8,7 +8,7 @@
 
 - Review 使用 `REVIEW-<编号>.md` 或能稳定指向被审对象的文件名。
 - 必须记录被审制品 ID、revision、发现、证据和结论；结论使用 `PASS`、`PASS_WITH_NOTES`、`FAIL`、`BLOCKED`。
-- 每个 Standard Plan 在第一条 Item 前完成 Plan Review，并以 `Type | Boundary ID | Decision | Target | Reason` 记录 Spec/Design 四态矩阵；在实现和定向验证后完成 Change Review，语义 Review PASS 不替代 strict close。
+- 每个 Standard Plan 在第一条 Item 前完成 Plan Review，并在实现和定向验证后完成 Change Review；Review 只检查当前任务的正确性、风险与 Evidence，不检查 Harness 自身。
 
 ## 生命周期与归档
 

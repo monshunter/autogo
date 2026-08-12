@@ -1,11 +1,5 @@
 # 项目变更交付 workflow
 
-Boundary ID：`project-change-delivery`
-
-Owner boundary：项目状态变更的 Trigger、Fast / Standard 路由、执行、验证、恢复与关闭合同
-
-Status：active
-
 ## 1. 目标
 
 当用户明确授权修改项目状态时，由主 Agent 接收一次变更请求，选择 Fast 或 Standard 路由，并持续执行到整个 Objective 完成、用户明确取消，或进入具有精确恢复条件的 Waiting 状态。
@@ -25,7 +19,7 @@ Status：active
 
 只读请求即使发现可修复问题，也只能交付发现；获得新的修改授权后才启动一次变更 workflow。
 
-本规格不规定 Investigation、TDD、E2E、Deploy 等具体能力的细分触发条件，也不规定是否使用并行 Agent。这些判断由当前 Skills 体系和执行 Agent 根据事实作出，但不得绕过本规格的全局底线。Spec 与 Design 的长期身份、创建/更新/引用决策和关闭校验由 [Spec 与 Design 生命周期 workflow](spec-design-lifecycle.md) 单一拥有。
+本规格不规定 Investigation、Spec、Design、TDD、E2E、Deploy 等具体能力的细分触发条件，也不规定是否使用并行 Agent。这些判断由当前 Skills 体系和执行 Agent根据事实作出，但不得绕过本规格的全局底线；任何可选制品都不能为了证明 Harness 流程完整而机械创建。
 
 ## 3. 术语与 owner
 
@@ -42,7 +36,7 @@ Status：active
 owner 边界如下：
 
 - 本 workflow：完整行为与验收规格；
-- `workflows/spec-design-lifecycle.md`：Spec/Design 的长期 Boundary、决策矩阵、迁移与关闭合同；
+- `workflows/spec-design-lifecycle.md`：何时值得创建长期 Spec/Design 的最小判断；
 - `AGENTS.md`：Trigger、Fast / Standard、Standard 主循环、Plan 底线、Evidence、Human Gate、Reconcile 和 Close 的 Agent 运行合同；
 - Skills：各能力的输入、输出、副作用、完成条件、失败返回及是否需要调用该能力的局部判断；
 - `PROGRESS.md`：Objective、三态状态和正式 Plan 链接；
@@ -187,17 +181,17 @@ Intake 必须：
 
 1. 读取规则链、Git、`PROGRESS.md`、代码、测试、环境和相关正式制品。
 2. 明确 Objective、授权范围、非目标、成功标准和必要系统不变量。
-3. 按 [Spec 与 Design 生命周期 workflow](spec-design-lifecycle.md) 搜索长期制品 owner 候选。
+3. 确认任务真正需要的事实 owner；不为形式完整创建 Spec、Design 或其他制品。
 4. 在 `PROGRESS.md` 创建或关联一个 Objective。
 5. 立即创建至少一份正式 `PLAN-<编号>.md`，并在 Progress 中使用名称和路径链接该 Plan。
 6. 正式 Plan 只包含简短目标、范围和按 Phase 组织的原子 Checklist；未知实现不预填为事实。
-7. 对正式 Plan 执行 Plan Review，分别锁定 Spec/Design 决策矩阵，通过后才执行第一条 Phase Item。
+7. 对正式 Plan 执行 Plan Review，通过后才执行第一条 Phase Item。
 
 Plan 新建后必须 Review。只有目标、范围、Phase、执行顺序或验收覆盖发生实质调整时才重新 Review；措辞、链接和完成勾选变化不触发重新 Review。
 
 ### 8.4 能力调用与执行
 
-Plan 通过 Review 后，执行 Agent 根据当前事实调用所需 Skills。Investigation、TDD、E2E、Deploy 等能力是否需要，由 Skills 体系负责；Spec/Design 按 [Spec 与 Design 生命周期 workflow](spec-design-lifecycle.md) 的长期制品决策矩阵执行。`AGENTS.md` 不复制局部细分条件，单个 Skill 也不复制整个端到端路由。
+Plan 通过 Review 后，执行 Agent 根据当前事实调用所需 Skills。Investigation、Spec、Design、TDD、E2E、Deploy 等能力是否需要，由 Skills 体系负责。`AGENTS.md` 不复制局部细分条件，单个 Skill 也不复制整个端到端路由。
 
 用户可以明确排除非必需的 Spec、Design、Bug Report、Retrospective、E2E 或 Deploy 等能力，但不能跳过 Standard 的 Objective、正式 Plan、Plan Review、Change Review、Evidence、Reconcile 和必要 Human Gate。
 
@@ -217,7 +211,7 @@ Review 使用 `PASS`、`PASS_WITH_NOTES`、`FAIL`、`BLOCKED`：
 - `FAIL`：定位不一致，修订对应 owner，完成修复，重新验证并重新 Review。`FAIL` 不自动触发回滚。
 - `BLOCKED`：进入 Investigation，或在缺少授权、凭证、权限、外部条件时进入 `Waiting`。
 
-Change Review 还必须按 [Spec 与 Design 生命周期 workflow](spec-design-lifecycle.md) 对账决策矩阵、长期 owner 与实际 Diff。涉及跨组件、公共契约、数据、安全或生产风险时，优先使用独立 Reviewer；普通 Standard 可以由同一 Agent 在新鲜上下文中 Review。Review 是 Agent 质量门禁，不是 Human Gate。
+Change Review 对账当前目标、实际 Diff、任务真正需要的正式制品与 Evidence。涉及跨组件、公共契约、数据、安全或生产风险时，优先使用独立 Reviewer；普通 Standard 可以由同一 Agent 在新鲜上下文中 Review。Review 是 Agent 质量门禁，不是 Human Gate，也不检查 Harness 安装或固定文案。
 
 部署属于 Objective 时，Change Review 在部署前通过；部署后仍须完成健康、核心场景和必要观察验证。部署失败回到 Reconcile、止损或对应恢复能力，不能仅凭命令退出码关闭 Plan。
 
@@ -232,8 +226,7 @@ Phase Item 只有在任务实际完成并获得当前、相关、强度匹配的
 3. 只勾选实际完成的 Phase Item。
 4. 所有 Phase Item 完成后，才在 `PROGRESS.md` 勾选对应 Plan。
 5. 重新按 Plans Checklist 汇总 Objective 三态。
-6. 对当前 Plan 执行 Spec/Design 决策与 Diff 的 strict close 检查。
-7. 能安全隔离本 Plan 变更时，创建一个单一工程意图的原子 Commit。
+6. 能安全隔离本 Plan 变更时，创建一个单一工程意图的原子 Commit。
 
 Plan 完成后自动选择同一 Objective 的下一未完成 Plan，重复 Plan Review、执行、验证、Reconcile 和 Close，直到整个 Objective 完成。只有 Human Gate、真实 Blocker、用户明确停止、尚未发生的外部事件或继续将超出授权范围时才暂停。
 
@@ -336,7 +329,7 @@ Standard 的单个 Plan 完成必须同时满足：
 
 实现验收必须证明：
 
-- AC-PCD-001：规范资源、Codex / Claude Code 安装结果、Skills、校验器、测试和用户文档使用同一套当前语义。
+- AC-PCD-001：规范资源、Codex / Claude Code 安装结果、Skills、测试和用户文档使用同一套当前语义。
 - AC-PCD-002：全仓不再存在会影响路由的 R0–R3 历史合同，也不存在“Standard 可无正式 Plan”的旧语义。
 - AC-PCD-003：Fast 不创建 Objective、Plan 或 Review，并能在条件失效时升级 Standard。
 - AC-PCD-004：Standard 在第一条 Phase Item 前已经有 Objective、正式 Plan 和通过的 Plan Review。
@@ -345,5 +338,5 @@ Standard 的单个 Plan 完成必须同时满足：
 - AC-PCD-007：同一 Objective 的多个 Plan 能逐个验证、提交并连续推进。
 - AC-PCD-008：Human Gate brief 能指向已准备资产和待批准的精确动作。
 - AC-PCD-009：当前安装、迁移、幂等、双 Agent、一致性与完整验证均有真实 Evidence；未运行部分不报告为通过。
-- AC-PCD-010：Spec/Design 的创建、更新、引用、旧文档收编与关闭校验符合 [Spec 与 Design 生命周期 workflow](spec-design-lifecycle.md)，不存在 Plan 独占长期 owner 或同类型重复 active Boundary。
+- AC-PCD-010：Spec/Design 只在存在长期合同或架构价值时创建，已有 owner 优先更新或引用，局部变更不被迫制造文档。
 - AC-PCD-011：不改变产品定义行为且满足 Fast 四项的部署不会因操作类型、目标环境、运行状态变化或历史 Standard Plan 被升级；独立的契约、数据、拓扑、依赖、安全、破坏性与不可逆风险仍能失败关闭。

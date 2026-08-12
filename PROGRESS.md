@@ -105,3 +105,11 @@ Status: 已完成
 Plans:
 - [x] [PLAN-010：修正行为不变部署的 Fast 路由](docs/plans/PLAN-010.md)
 ---
+
+---
+ID: OBJ-011
+Objective: 让 autogo -i 独立保证覆盖安装正确性，并移除 Skills 对 Harness 自身和固定交付流程的检测
+Status: 已完成
+Plans:
+- [x] [PLAN-011：简化 Harness 安装与任务能力边界](docs/plans/PLAN-011.md)
+---

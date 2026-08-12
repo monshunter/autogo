@@ -2,6 +2,7 @@ package install
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -46,7 +47,7 @@ func TestFreshInstallUsesOnlySelectedAgent(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			root := t.TempDir()
-			report, err := Install(Options{
+			_, err := Install(Options{
 				Target:        root,
 				Agent:         test.agentName,
 				AutogoVersion: integrationVersion,
@@ -54,10 +55,6 @@ func TestFreshInstallUsesOnlySelectedAgent(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if report.Partial() {
-				t.Fatalf("fresh install unexpectedly partial: %#v", report)
-			}
-
 			adapter, err := agent.Resolve(test.agentName)
 			if err != nil {
 				t.Fatal(err)
@@ -84,7 +81,7 @@ func TestFreshInstallUsesOnlySelectedAgent(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got, want := len(skills), 25; got != want {
+			if got, want := len(skills), 24; got != want {
 				t.Fatalf("installed skill count = %d, want %d", got, want)
 			}
 			assertOnlySkillsDirectory(t, filepath.Join(root, test.agentDir))
@@ -146,8 +143,8 @@ func TestInstallPreservesExistingProjectSeeds(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, force := range []bool{false, true} {
-		if _, err := Install(Options{Target: root, Agent: "codex", AutogoVersion: integrationVersion, Force: force}); err != nil {
+	for range 2 {
+		if _, err := Install(Options{Target: root, Agent: "codex", AutogoVersion: integrationVersion}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -180,7 +177,7 @@ func TestInstallMigratesManagedProgressReferenceToRootSeed(t *testing.T) {
 	writeTestFile(t, filepath.Join(root, filepath.FromSlash(legacyRelative)), legacyContent, 0o644)
 
 	state := newManifest("codex", integrationVersion, integrationCatalog)
-	state.ManagedFiles[legacyRelative] = hashBytes(legacyContent)
+	appendManagedFile(&state, legacyRelative)
 	data, err := encodeManifest(state)
 	if err != nil {
 		t.Fatal(err)
@@ -234,7 +231,7 @@ func TestInstallIsIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.Partial() || len(report.Created) != 0 || len(report.Updated) != 0 || len(report.RemovedObsolete) != 0 {
+	if len(report.Created) != 0 || len(report.Updated) != 0 || len(report.RemovedObsolete) != 0 {
 		t.Fatalf("second install was not a no-op: %#v", report)
 	}
 	afterManifest, found, err := loadManifest(root, "codex", integrationCatalog)
@@ -242,10 +239,10 @@ func TestInstallIsIdempotent(t *testing.T) {
 		t.Fatalf("load second manifest: found=%v err=%v", found, err)
 	}
 	if !reflect.DeepEqual(beforeManifest.ManagedFiles, afterManifest.ManagedFiles) {
-		t.Fatal("managed file hashes changed on identical reinstall")
+		t.Fatal("managed file paths changed on identical reinstall")
 	}
 	if !reflect.DeepEqual(beforeManifest.ManagedBlocks, afterManifest.ManagedBlocks) {
-		t.Fatal("managed block hashes changed on identical reinstall")
+		t.Fatal("managed block ownership changed on identical reinstall")
 	}
 	if got := readTestFile(t, filepath.Join(root, "AGENTS.md")); !reflect.DeepEqual(got, beforeInstructions) {
 		t.Fatal("root instructions changed on identical reinstall")
@@ -255,47 +252,69 @@ func TestInstallIsIdempotent(t *testing.T) {
 	}
 }
 
-func TestManifestRecordsResourceIdentityAndUpgradesSchemaOne(t *testing.T) {
-	root := t.TempDir()
-	options := Options{Target: root, Agent: "codex", AutogoVersion: integrationVersion}
-	if _, err := Install(options); err != nil {
-		t.Fatal(err)
-	}
-	state, found, err := loadManifest(root, "codex", integrationCatalog)
-	if err != nil || !found {
-		t.Fatalf("load manifest: found=%v err=%v", found, err)
-	}
-	if state.SchemaVersion != manifestSchema || state.HarnessPack != integrationCatalog.PackName || state.Locale != "zh-CN" {
-		t.Fatalf("unexpected Harness provenance: %#v", state)
-	}
+func TestManifestRecordsResourceIdentityAndUpgradesLegacySchemas(t *testing.T) {
+	for _, schema := range []int{legacyManifestSchema, previousManifestSchema} {
+		schema := schema
+		t.Run(fmt.Sprintf("schema-%d", schema), func(t *testing.T) {
+			root := t.TempDir()
+			options := Options{Target: root, Agent: "codex", AutogoVersion: integrationVersion}
+			if _, err := Install(options); err != nil {
+				t.Fatal(err)
+			}
+			state, found, err := loadManifest(root, "codex", integrationCatalog)
+			if err != nil || !found {
+				t.Fatalf("load manifest: found=%v err=%v", found, err)
+			}
+			if state.SchemaVersion != manifestSchema || state.HarnessPack != integrationCatalog.PackName || state.Locale != "zh-CN" {
+				t.Fatalf("unexpected Harness provenance: %#v", state)
+			}
 
-	data, err := json.Marshal(state)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var legacy map[string]any
-	if err := json.Unmarshal(data, &legacy); err != nil {
-		t.Fatal(err)
-	}
-	legacy["schema_version"] = float64(legacyManifestSchema)
-	if strings.Contains(string(data), "harness_"+"version") {
-		t.Fatalf("manifest retains Harness version management: %s", data)
-	}
-	for _, field := range []string{"harness_pack", "locale"} {
-		delete(legacy, field)
-	}
-	data, err = json.MarshalIndent(legacy, "", "  ")
-	if err != nil {
-		t.Fatal(err)
-	}
-	writeTestFile(t, filepath.Join(root, filepath.FromSlash(manifestRelative("codex"))), append(data, '\n'), 0o644)
+			legacyFiles := make(map[string]string, len(state.ManagedFiles))
+			for _, relative := range state.ManagedFiles {
+				legacyFiles[relative] = strings.Repeat("a", 64)
+			}
+			legacyBlocks := make(map[string]blockRecord, len(state.ManagedBlocks))
+			for relative, name := range state.ManagedBlocks {
+				legacyBlocks[relative] = blockRecord{Name: name, Hash: strings.Repeat("b", 64)}
+			}
+			legacy := legacyStoredManifest{
+				Owner:         state.Owner,
+				SchemaVersion: schema,
+				AutogoVersion: state.AutogoVersion,
+				HarnessPack:   state.HarnessPack,
+				Locale:        state.Locale,
+				Agent:         state.Agent,
+				InstalledAt:   state.InstalledAt,
+				ManagedFiles:  legacyFiles,
+				ManagedBlocks: legacyBlocks,
+				Notes:         state.Notes,
+			}
+			if schema == legacyManifestSchema {
+				legacy.HarnessPack = ""
+				legacy.Locale = ""
+			}
+			data, err := json.MarshalIndent(legacy, "", "  ")
+			if err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(root, filepath.FromSlash(manifestRelative("codex")))
+			writeTestFile(t, path, append(data, '\n'), 0o644)
 
-	if _, err := Install(options); err != nil {
-		t.Fatal(err)
-	}
-	upgraded, found, err := loadManifest(root, "codex", integrationCatalog)
-	if err != nil || !found || upgraded.SchemaVersion != manifestSchema || upgraded.HarnessPack != integrationCatalog.PackName || upgraded.Locale != "zh-CN" {
-		t.Fatalf("schema-one manifest was not upgraded: found=%v state=%#v err=%v", found, upgraded, err)
+			if _, err := Install(options); err != nil {
+				t.Fatal(err)
+			}
+			upgraded, found, err := loadManifest(root, "codex", integrationCatalog)
+			if err != nil || !found || upgraded.SchemaVersion != manifestSchema || upgraded.HarnessPack != integrationCatalog.PackName || upgraded.Locale != "zh-CN" {
+				t.Fatalf("schema-%d manifest was not upgraded: found=%v state=%#v err=%v", schema, found, upgraded, err)
+			}
+			stored := string(readTestFile(t, path))
+			if strings.Contains(stored, strings.Repeat("a", 64)) || strings.Contains(stored, strings.Repeat("b", 64)) {
+				t.Fatalf("upgraded manifest retains legacy content hashes: %s", stored)
+			}
+			if strings.Contains(stored, "\"hash\"") {
+				t.Fatalf("upgraded manifest still contains a hash field: %s", stored)
+			}
+		})
 	}
 }
 
@@ -341,7 +360,7 @@ func TestBinaryVersionDoesNotChangeHarnessContent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(report.Updated) != 0 || len(report.Created) != 0 || report.Partial() {
+	if len(report.Updated) != 0 || len(report.Created) != 0 {
 		t.Fatalf("binary-only version change altered Harness content: %#v", report)
 	}
 	if after := readTestFile(t, path); !reflect.DeepEqual(before, after) {
@@ -411,7 +430,7 @@ func TestInstallRetiresStandaloneSkillGraph(t *testing.T) {
 			if err != nil || !found {
 				t.Fatalf("load manifest: found=%v err=%v", found, err)
 			}
-			previous.ManagedFiles[test.relative] = hashBytes(standaloneGraph)
+			appendManagedFile(&previous, test.relative)
 			manifestData, err := encodeManifest(previous)
 			if err != nil {
 				t.Fatal(err)
@@ -450,9 +469,20 @@ func TestInstallRetiresRemovedAutogoResources(t *testing.T) {
 			if err != nil || !found {
 				t.Fatalf("load manifest: found=%v err=%v", found, err)
 			}
+			agentDir := ".agents"
+			if agentName == "claude-code" {
+				agentDir = ".claude"
+			}
+			retiredForAgent := make(map[string][]byte, len(retired)+3)
 			for relative, content := range retired {
+				retiredForAgent[relative] = content
+			}
+			retiredForAgent[filepath.ToSlash(filepath.Join(agentDir, "skills", "autogo-harness-validate", "SKILL.md"))] = []byte("retired self-validator\n")
+			retiredForAgent[filepath.ToSlash(filepath.Join(agentDir, "skills", "autogo-harness-validate", "scripts", "validate_harness.py"))] = []byte("# retired self-validator\n")
+			retiredForAgent[filepath.ToSlash(filepath.Join(agentDir, "skills", "autogo-change-close", "scripts", "validate_delivery_trace.py"))] = []byte("# retired delivery trace\n")
+			for relative, content := range retiredForAgent {
 				writeTestFile(t, filepath.Join(root, filepath.FromSlash(relative)), content, 0o644)
-				previous.ManagedFiles[relative] = hashBytes(content)
+				appendManagedFile(&previous, relative)
 			}
 			manifestData, err := encodeManifest(previous)
 			if err != nil {
@@ -464,7 +494,7 @@ func TestInstallRetiresRemovedAutogoResources(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for relative := range retired {
+			for relative := range retiredForAgent {
 				if !containsString(report.RemovedObsolete, relative) {
 					t.Errorf("removed AutoGo resource was not retired: %s", relative)
 				}
@@ -500,7 +530,7 @@ func TestInstallRetiresSharedInternalSkillResources(t *testing.T) {
 				relative := filepath.ToSlash(filepath.Join(test.agentDir, "internal", name))
 				content := []byte("retired shared internal resource: " + name + "\n")
 				writeTestFile(t, filepath.Join(root, filepath.FromSlash(relative)), content, 0o644)
-				previous.ManagedFiles[relative] = hashBytes(content)
+				appendManagedFile(&previous, relative)
 			}
 			manifestData, err := encodeManifest(previous)
 			if err != nil {
@@ -563,8 +593,8 @@ func TestInstallMigratesPreviousAgentContainerLayoutToAutogo(t *testing.T) {
 				if err := os.Remove(filepath.Join(root, filepath.FromSlash(file.relative))); err != nil {
 					t.Fatal(err)
 				}
-				delete(state.ManagedFiles, file.relative)
-				state.ManagedFiles[oldRelative] = hashBytes(file.data)
+				state.ManagedFiles = withoutManagedFile(state.ManagedFiles, file.relative)
+				appendManagedFile(&state, oldRelative)
 				oldPaths = append(oldPaths, oldRelative)
 			}
 			data, err := encodeManifest(state)
@@ -576,9 +606,6 @@ func TestInstallMigratesPreviousAgentContainerLayoutToAutogo(t *testing.T) {
 			report, err := Install(options)
 			if err != nil {
 				t.Fatal(err)
-			}
-			if report.Partial() {
-				t.Fatalf("previous layout migration was partial: %#v", report)
 			}
 			for _, relative := range oldPaths {
 				assertNotExists(t, filepath.Join(root, filepath.FromSlash(relative)))
@@ -597,7 +624,7 @@ func TestInstallMigratesPreviousAgentContainerLayoutToAutogo(t *testing.T) {
 	}
 }
 
-func TestLocalModificationCreatesConflictAndForceReplacesWithoutBackup(t *testing.T) {
+func TestInstallOverwritesManagedFilesWithoutBackup(t *testing.T) {
 	root := t.TempDir()
 	if _, err := Install(Options{Target: root, Agent: "codex", AutogoVersion: integrationVersion}); err != nil {
 		t.Fatal(err)
@@ -605,48 +632,62 @@ func TestLocalModificationCreatesConflictAndForceReplacesWithoutBackup(t *testin
 
 	relative := ".agents/skills/autogo-spec-write/SKILL.md"
 	path := filepath.Join(root, filepath.FromSlash(relative))
-	oldUpstream := []byte("old upstream resource\n")
-	local := append(append([]byte(nil), oldUpstream...), []byte("LOCAL PROJECT EXTENSION\n")...)
+	local := []byte("LOCAL PROJECT EXTENSION\n")
 	writeTestFile(t, path, local, 0o644)
-	previous, found, err := loadManifest(root, "codex", integrationCatalog)
-	if err != nil || !found {
-		t.Fatalf("load previous manifest: found=%v err=%v", found, err)
-	}
-	previous.ManagedFiles[relative] = hashBytes(oldUpstream)
-	manifestData, err := encodeManifest(previous)
-	if err != nil {
-		t.Fatal(err)
-	}
-	writeTestFile(t, filepath.Join(root, filepath.FromSlash(manifestRelative("codex"))), manifestData, 0o644)
 
 	report, err := Install(Options{Target: root, Agent: "codex", AutogoVersion: integrationVersion})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !containsString(report.LocalModified, relative) || !report.Partial() {
-		t.Fatalf("local modification was not reported: %#v", report)
+	installed := readTestFile(t, path)
+	if strings.Contains(string(installed), "LOCAL PROJECT EXTENSION") || !strings.Contains(string(installed), "\nname: autogo-") {
+		t.Fatalf("install did not overwrite managed content: %q", installed)
 	}
-	if got := readTestFile(t, path); !reflect.DeepEqual(got, local) {
-		t.Fatal("default update overwrote the local modification")
+	if !containsString(report.Updated, relative) {
+		t.Fatalf("overwritten managed file was not reported as updated: %#v", report)
 	}
-	conflictRelative, ok := findPathWithSuffix(report.Conflicts, "/codex/"+relative+".proposed")
-	if !ok {
-		t.Fatalf("upstream conflict candidate missing: %#v", report.Conflicts)
-	}
-	conflict := readTestFile(t, filepath.Join(root, filepath.FromSlash(conflictRelative)))
-	if !strings.Contains(string(conflict), "\nname: autogo-") || strings.Contains(string(conflict), "LOCAL PROJECT EXTENSION") {
-		t.Fatalf("unexpected conflict candidate content: %q", conflict)
+	assertNotExists(t, filepath.Join(root, ".autogo", "backups"))
+	assertNotExists(t, filepath.Join(root, ".autogo", "conflicts"))
+}
+
+func TestInstallOverwritesManagedBlockAndPreservesProjectContent(t *testing.T) {
+	root := t.TempDir()
+	options := Options{Target: root, Agent: "codex", AutogoVersion: integrationVersion}
+	if _, err := Install(options); err != nil {
+		t.Fatal(err)
 	}
 
-	_, err = Install(Options{Target: root, Agent: "codex", AutogoVersion: integrationVersion, Force: true})
+	path := filepath.Join(root, "AGENTS.md")
+	const expected = "Fast = 明确 AND 局部 AND 可逆 AND 可验"
+	const corrupted = "Fast = CORRUPTED"
+	const projectContent = "project-owned-root-content"
+	installed := string(readTestFile(t, path))
+	modified := strings.Replace(installed, expected, corrupted, 1) + "\n" + projectContent + "\n"
+	if modified == installed+"\n"+projectContent+"\n" {
+		t.Fatal("managed block fixture did not change the expected text")
+	}
+	writeTestFile(t, path, []byte(modified), 0o600)
+	if err := os.Chmod(path, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := Install(options); err != nil {
+		t.Fatal(err)
+	}
+	final := string(readTestFile(t, path))
+	if !strings.Contains(final, expected) || strings.Contains(final, corrupted) {
+		t.Fatalf("managed block did not converge to current resource: %q", final)
+	}
+	if !strings.Contains(final, projectContent) {
+		t.Fatalf("install removed content outside the managed block: %q", final)
+	}
+	info, err := os.Stat(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	installed := readTestFile(t, path)
-	if strings.Contains(string(installed), "LOCAL PROJECT EXTENSION") || !strings.Contains(string(installed), "\nname: autogo-") {
-		t.Fatalf("force did not install the new managed content: %q", installed)
+	if got := info.Mode().Perm(); got != 0o600 {
+		t.Fatalf("managed block file mode = %o, want 600", got)
 	}
-	assertNotExists(t, filepath.Join(root, ".autogo", "backups"))
 }
 
 func TestRetiredManifestResourcesAreRemovedWithoutBackup(t *testing.T) {
@@ -663,7 +704,6 @@ func TestRetiredManifestResourcesAreRemovedWithoutBackup(t *testing.T) {
 	oldSkillContent := []byte("retired unprefixed skill\n")
 	writeTestFile(t, filepath.Join(root, filepath.FromSlash(oldSkillRelative)), oldSkillContent, 0o644)
 	modifiedOldSkillRelative := ".claude/skills/plan-write/SKILL.md"
-	modifiedOldBaseline := []byte("retired baseline\n")
 	modifiedOldContent := []byte("retired baseline\nLOCAL CHANGE\n")
 	writeTestFile(t, filepath.Join(root, filepath.FromSlash(modifiedOldSkillRelative)), modifiedOldContent, 0o644)
 	claudePath := filepath.Join(root, "CLAUDE.md")
@@ -678,10 +718,10 @@ func TestRetiredManifestResourcesAreRemovedWithoutBackup(t *testing.T) {
 	if err != nil || !found {
 		t.Fatalf("load manifest: found=%v err=%v", found, err)
 	}
-	state.ManagedFiles[aliasRelative] = hashBytes(aliasContent)
-	state.ManagedFiles[oldSkillRelative] = hashBytes(oldSkillContent)
-	state.ManagedFiles[modifiedOldSkillRelative] = hashBytes(modifiedOldBaseline)
-	state.ManagedBlocks["CLAUDE.md"] = blockRecord{Name: "CLAUDE-BRIDGE", Hash: hashBytes([]byte("retired bridge"))}
+	appendManagedFile(&state, aliasRelative)
+	appendManagedFile(&state, oldSkillRelative)
+	appendManagedFile(&state, modifiedOldSkillRelative)
+	state.ManagedBlocks["CLAUDE.md"] = "CLAUDE-BRIDGE"
 	data, err := encodeManifest(state)
 	if err != nil {
 		t.Fatal(err)
@@ -694,11 +734,9 @@ func TestRetiredManifestResourcesAreRemovedWithoutBackup(t *testing.T) {
 	}
 	assertNotExists(t, filepath.Join(root, filepath.FromSlash(aliasRelative)))
 	assertNotExists(t, filepath.Join(root, filepath.FromSlash(oldSkillRelative)))
-	if got := readTestFile(t, filepath.Join(root, filepath.FromSlash(modifiedOldSkillRelative))); !reflect.DeepEqual(got, modifiedOldContent) {
-		t.Fatalf("locally modified retired skill changed to %q", got)
-	}
-	if !containsString(report.LocalModified, modifiedOldSkillRelative) {
-		t.Fatalf("locally modified retired skill was not reported: %#v", report.LocalModified)
+	assertNotExists(t, filepath.Join(root, filepath.FromSlash(modifiedOldSkillRelative)))
+	if !containsString(report.RemovedObsolete, modifiedOldSkillRelative) {
+		t.Fatalf("retired managed skill was not reported: %#v", report.RemovedObsolete)
 	}
 	finalClaude := string(readTestFile(t, claudePath))
 	if strings.Contains(finalClaude, "CLAUDE-BRIDGE") || !strings.Contains(finalClaude, marker("ROOT-CONTRACT", true, markerPrefix)) {
@@ -722,7 +760,7 @@ func TestTwoAgentsCoexistWithOneSharedDocsBlock(t *testing.T) {
 	if err := os.Chmod(progressPath, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Install(Options{Target: root, Agent: "claude-code", AutogoVersion: integrationVersion, Force: true}); err != nil {
+	if _, err := Install(Options{Target: root, Agent: "claude-code", AutogoVersion: integrationVersion}); err != nil {
 		t.Fatalf("install claude-code: %v", err)
 	}
 	codexBlock, found, err := extractBlock(string(readTestFile(t, filepath.Join(root, "AGENTS.md"))), "ROOT-CONTRACT", markerPrefix)
@@ -792,7 +830,7 @@ func TestManifestCorruptionAndPathEscapeAreRejected(t *testing.T) {
 		writeTestFile(t, outside, []byte(outsideContent), 0o644)
 
 		state := newManifest("codex", integrationVersion, integrationCatalog)
-		state.ManagedFiles["../outside.txt"] = hashBytes([]byte(outsideContent))
+		appendManagedFile(&state, "../outside.txt")
 		data, err := json.MarshalIndent(state, "", "  ")
 		if err != nil {
 			t.Fatal(err)
@@ -817,7 +855,7 @@ func TestManifestCorruptionAndPathEscapeAreRejected(t *testing.T) {
 		writeTestFile(t, projectPath, projectContent, 0o644)
 
 		state := newManifest("codex", integrationVersion, integrationCatalog)
-		state.ManagedFiles[projectRelative] = hashBytes(projectContent)
+		appendManagedFile(&state, projectRelative)
 		data, err := encodeManifest(state)
 		if err != nil {
 			t.Fatal(err)
@@ -1014,7 +1052,7 @@ func TestLegacyMigrationPreservesProjectStateAndForeignManifest(t *testing.T) {
 			t.Fatalf("Claude-first install did not report deferred Codex migration: %#v", claudeReport.PreservedLegacy)
 		}
 
-		codexReport, err := Install(Options{Target: root, Agent: "codex", AutogoVersion: integrationVersion})
+		_, err = Install(Options{Target: root, Agent: "codex", AutogoVersion: integrationVersion})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1030,9 +1068,6 @@ func TestLegacyMigrationPreservesProjectStateAndForeignManifest(t *testing.T) {
 		migratedIndex := string(readTestFile(t, filepath.Join(root, ".autogo", "INDEX.md")))
 		if strings.Contains(migratedIndex, "old index") || !strings.Contains(migratedIndex, "# Skill Index") {
 			t.Errorf("Codex migration did not refresh index: %q", migratedIndex)
-		}
-		if codexReport.Partial() {
-			t.Fatalf("deferred Codex migration became partial: %#v", codexReport)
 		}
 	})
 
@@ -1086,12 +1121,9 @@ func TestLegacyMigrationResumesAfterNoMigrateRun(t *testing.T) {
 	assertRegularFile(t, filepath.Join(root, ".agents", "skills", "autogo-change-intake", "SKILL.md"))
 	assertRegularFile(t, legacyManifestPath)
 
-	second, err := Install(Options{Target: root, Agent: "codex", AutogoVersion: integrationVersion})
+	_, err = Install(Options{Target: root, Agent: "codex", AutogoVersion: integrationVersion})
 	if err != nil {
 		t.Fatal(err)
-	}
-	if second.Partial() {
-		t.Fatalf("resumed legacy migration remained partial: %#v", second)
 	}
 	assertNotExists(t, filepath.Join(root, filepath.FromSlash(legacyRelative)))
 	got := string(readTestFile(t, filepath.Join(root, ".agents", "skills", "autogo-change-intake", "SKILL.md")))
@@ -1109,6 +1141,16 @@ func writeTestFile(t *testing.T, path string, content []byte, mode os.FileMode) 
 	if err := os.WriteFile(path, content, mode); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func withoutManagedFile(paths []string, removed string) []string {
+	result := make([]string, 0, len(paths))
+	for _, path := range paths {
+		if path != removed {
+			result = append(result, path)
+		}
+	}
+	return result
 }
 
 func readTestFile(t *testing.T, path string) []byte {

@@ -223,14 +223,6 @@
       "mode": "0644"
     },
     {
-      "id": "skills/autogo-change-close/scripts/validate_delivery_trace.py",
-      "kind": "file",
-      "scope": "locale",
-      "source": "skills/autogo-change-close/scripts/validate_delivery_trace.py",
-      "target": "skills/autogo-change-close/scripts/validate_delivery_trace.py",
-      "mode": "0755"
-    },
-    {
       "id": "skills/autogo-change-implement/SKILL.md",
       "kind": "file",
       "scope": "locale",
@@ -317,22 +309,6 @@
       "source": "skills/autogo-harness-init/SKILL.md",
       "target": "skills/autogo-harness-init/SKILL.md",
       "mode": "0644"
-    },
-    {
-      "id": "skills/autogo-harness-validate/SKILL.md",
-      "kind": "file",
-      "scope": "locale",
-      "source": "skills/autogo-harness-validate/SKILL.md",
-      "target": "skills/autogo-harness-validate/SKILL.md",
-      "mode": "0644"
-    },
-    {
-      "id": "skills/autogo-harness-validate/scripts/validate_harness.py",
-      "kind": "file",
-      "scope": "locale",
-      "source": "skills/autogo-harness-validate/scripts/validate_harness.py",
-      "target": "skills/autogo-harness-validate/scripts/validate_harness.py",
-      "mode": "0755"
     },
     {
       "id": "skills/autogo-instruction-resolve/SKILL.md",

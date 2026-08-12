@@ -1,13 +1,13 @@
 package install
 
 import (
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"time"
 
 	"autogo/internal/agent"
@@ -16,9 +16,10 @@ import (
 )
 
 const (
-	manifestOwner        = "autogo"
-	manifestSchema       = 2
-	legacyManifestSchema = 1
+	manifestOwner          = "autogo"
+	manifestSchema         = 3
+	legacyManifestSchema   = 1
+	previousManifestSchema = 2
 )
 
 // Retired paths are explicit tombstones. Keep an entry here for at least one
@@ -66,6 +67,9 @@ func retiredManagedPaths(agentDir, instructionsFile string, extras ...string) []
 		paths = append(paths, filepath.ToSlash(filepath.Join(agentDir, "internal", name)))
 	}
 	for _, relative := range []string{
+		filepath.ToSlash(filepath.Join("skills", "autogo-harness-validate", "SKILL.md")),
+		filepath.ToSlash(filepath.Join("skills", "autogo-harness-validate", "scripts", "validate_harness.py")),
+		filepath.ToSlash(filepath.Join("skills", "autogo-change-close", "scripts", "validate_delivery_trace.py")),
 		"README.md",
 		"INDEX.md",
 		"workflows/RISK-WORKFLOWS.md",
@@ -119,6 +123,19 @@ type blockRecord struct {
 }
 
 type manifest struct {
+	Owner         string            `json:"owner"`
+	SchemaVersion int               `json:"schema_version"`
+	AutogoVersion string            `json:"autogo_version"`
+	HarnessPack   string            `json:"harness_pack"`
+	Locale        string            `json:"locale"`
+	Agent         string            `json:"agent"`
+	InstalledAt   string            `json:"installed_at"`
+	ManagedFiles  []string          `json:"managed_files"`
+	ManagedBlocks map[string]string `json:"managed_blocks"`
+	Notes         []string          `json:"notes"`
+}
+
+type legacyStoredManifest struct {
 	Owner         string                 `json:"owner"`
 	SchemaVersion int                    `json:"schema_version"`
 	AutogoVersion string                 `json:"autogo_version"`
@@ -144,8 +161,8 @@ func newManifest(agentName, autogoVersion string, catalog resources.Catalog) man
 		Locale:        catalog.Locale,
 		Agent:         agentName,
 		InstalledAt:   time.Now().UTC().Format(time.RFC3339),
-		ManagedFiles:  make(map[string]string),
-		ManagedBlocks: make(map[string]blockRecord),
+		ManagedFiles:  []string{},
+		ManagedBlocks: make(map[string]string),
 		Notes: []string{
 			"autogo is an installation lifecycle tool, not a project task runtime.",
 			"Initialized docs workspace files and all project artifacts remain project-owned.",
@@ -166,15 +183,46 @@ func loadManifest(root, agentName string, catalog resources.Catalog) (manifest, 
 	if err != nil {
 		return manifest{}, false, fmt.Errorf("read manifest: %w", err)
 	}
-	var value manifest
-	if err := json.Unmarshal(data, &value); err != nil {
+	var header struct {
+		SchemaVersion int `json:"schema_version"`
+	}
+	if err := json.Unmarshal(data, &header); err != nil {
 		return manifest{}, false, fmt.Errorf("invalid manifest %s: %w", relative, err)
+	}
+	var value manifest
+	switch header.SchemaVersion {
+	case manifestSchema:
+		if err := json.Unmarshal(data, &value); err != nil {
+			return manifest{}, false, fmt.Errorf("invalid manifest %s: %w", relative, err)
+		}
+	case legacyManifestSchema, previousManifestSchema:
+		var legacy legacyStoredManifest
+		if err := json.Unmarshal(data, &legacy); err != nil {
+			return manifest{}, false, fmt.Errorf("invalid legacy manifest %s: %w", relative, err)
+		}
+		value = manifest{
+			Owner:         legacy.Owner,
+			SchemaVersion: legacy.SchemaVersion,
+			AutogoVersion: legacy.AutogoVersion,
+			HarnessPack:   legacy.HarnessPack,
+			Locale:        legacy.Locale,
+			Agent:         legacy.Agent,
+			InstalledAt:   legacy.InstalledAt,
+			ManagedFiles:  make([]string, 0, len(legacy.ManagedFiles)),
+			ManagedBlocks: make(map[string]string, len(legacy.ManagedBlocks)),
+			Notes:         legacy.Notes,
+		}
+		for managedPath := range legacy.ManagedFiles {
+			value.ManagedFiles = append(value.ManagedFiles, managedPath)
+		}
+		for managedPath, entry := range legacy.ManagedBlocks {
+			value.ManagedBlocks[managedPath] = entry.Name
+		}
+	default:
+		return manifest{}, false, fmt.Errorf("unsupported manifest schema %d in %s", header.SchemaVersion, relative)
 	}
 	if value.Owner != manifestOwner {
 		return manifest{}, false, fmt.Errorf("manifest %s is owned by %q, not autogo", relative, value.Owner)
-	}
-	if value.SchemaVersion != legacyManifestSchema && value.SchemaVersion != manifestSchema {
-		return manifest{}, false, fmt.Errorf("unsupported manifest schema %d in %s", value.SchemaVersion, relative)
 	}
 	if value.Agent != agentName {
 		return manifest{}, false, fmt.Errorf("manifest agent %q does not match requested agent %q", value.Agent, agentName)
@@ -198,10 +246,10 @@ func loadManifest(root, agentName string, catalog resources.Catalog) (manifest, 
 		}
 	}
 	if value.ManagedFiles == nil {
-		value.ManagedFiles = make(map[string]string)
+		value.ManagedFiles = []string{}
 	}
 	if value.ManagedBlocks == nil {
-		value.ManagedBlocks = make(map[string]blockRecord)
+		value.ManagedBlocks = make(map[string]string)
 	}
 	adapter, err := agent.Resolve(agentName)
 	if err != nil {
@@ -234,41 +282,36 @@ func loadManifest(root, agentName string, catalog resources.Catalog) (manifest, 
 		}
 	}
 
-	for relative, hash := range value.ManagedFiles {
+	seenFiles := make(map[string]struct{}, len(value.ManagedFiles))
+	for _, relative := range value.ManagedFiles {
 		if err := safefs.ValidateRelative(relative); err != nil {
 			return manifest{}, false, fmt.Errorf("unsafe managed file in manifest: %w", err)
 		}
 		if _, ok := allowedFiles[relative]; !ok {
 			return manifest{}, false, fmt.Errorf("unrecognized managed file in manifest: %s", relative)
 		}
-		if !validSHA256(hash) {
-			return manifest{}, false, fmt.Errorf("invalid managed file hash for %s", relative)
+		if _, exists := seenFiles[relative]; exists {
+			return manifest{}, false, fmt.Errorf("duplicate managed file in manifest: %s", relative)
 		}
+		seenFiles[relative] = struct{}{}
 	}
-	for relative, entry := range value.ManagedBlocks {
+	for relative, name := range value.ManagedBlocks {
 		if err := safefs.ValidateRelative(relative); err != nil {
 			return manifest{}, false, fmt.Errorf("unsafe managed block in manifest: %w", err)
 		}
 		allowedNames, ok := allowedBlocks[relative]
-		if _, nameAllowed := allowedNames[entry.Name]; !ok || !nameAllowed {
-			return manifest{}, false, fmt.Errorf("unrecognized managed block in manifest: %s#%s", relative, entry.Name)
-		}
-		if !validSHA256(entry.Hash) {
-			return manifest{}, false, fmt.Errorf("invalid managed block entry for %s", relative)
+		if _, nameAllowed := allowedNames[name]; !ok || !nameAllowed {
+			return manifest{}, false, fmt.Errorf("unrecognized managed block in manifest: %s#%s", relative, name)
 		}
 	}
+	value.SchemaVersion = manifestSchema
+	sort.Strings(value.ManagedFiles)
 	return value, true, nil
 }
 
-func validSHA256(value string) bool {
-	if len(value) != 64 {
-		return false
-	}
-	_, err := hex.DecodeString(value)
-	return err == nil
-}
-
 func encodeManifest(value manifest) ([]byte, error) {
+	value.SchemaVersion = manifestSchema
+	sort.Strings(value.ManagedFiles)
 	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
 		return nil, err

@@ -17,7 +17,7 @@
 
 ## 负责的 Skills
 
-`autogo-e2e-run`、`autogo-env-manage`。真实浏览器、跨组件 smoke、from-zero/restart 或部署后 E2E 在运行前必须已有 Plan → `SCN-*` 链接；脚本文件头或运行输出声明对应 ID。显式工具约束不可静默替换，必需能力、权限、认证或环境不足时保持未完成并标记 `BLOCKED`。
+`autogo-e2e-run`、`autogo-env-manage`。重复运行或跨会话交接有价值时维护稳定 Scenario；一次性局部验证可以直接从当前验收目标运行。显式工具约束不可静默替换，必需能力、权限、认证或环境不足时保持未完成并标记 `BLOCKED`。
 
 ## INDEX 维护
 

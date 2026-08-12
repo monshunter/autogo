@@ -22,7 +22,6 @@ Options:
       --resource-root DIR    Load a Harness pack from DIR (for development/debugging)
   -t, --target DIR           Target project (default: current directory)
       --dry-run              Preview without writing
-      --force                Replace local changes without persistent backups
       --no-migrate-legacy    Skip safe legacy Harness layout migration
   -v, --version              Print the autogo version
   -h, --help                 Show this help
@@ -36,7 +35,6 @@ type options struct {
 	target          string
 	targetSet       bool
 	dryRun          bool
-	force           bool
 	noMigrateLegacy bool
 	help            bool
 	version         bool
@@ -64,7 +62,6 @@ func Run(arguments []string, stdout, stderr io.Writer) int {
 		ResourceRoot:    parsed.resourceRoot,
 		Locale:          parsed.lang,
 		DryRun:          parsed.dryRun,
-		Force:           parsed.force,
 		NoMigrateLegacy: parsed.noMigrateLegacy,
 	}
 	report, err := install.Install(lifecycleOptions)
@@ -126,8 +123,6 @@ func parse(arguments []string) (options, error) {
 			result.targetSet = true
 		case argument == "--dry-run":
 			result.dryRun = true
-		case argument == "--force":
-			result.force = true
 		case argument == "--no-migrate-legacy":
 			result.noMigrateLegacy = true
 		case argument == "-h" || argument == "--help":
@@ -144,7 +139,7 @@ func parse(arguments []string) (options, error) {
 		if result.help && result.version {
 			return options{}, fmt.Errorf("--help and --version cannot be combined")
 		}
-		if result.install || len(positionals) > 0 || result.targetSet || result.dryRun || result.force || result.noMigrateLegacy || result.agent != agent.Default || result.lang != "zh-CN" || result.resourceRoot != "" {
+		if result.install || len(positionals) > 0 || result.targetSet || result.dryRun || result.noMigrateLegacy || result.agent != agent.Default || result.lang != "zh-CN" || result.resourceRoot != "" {
 			return options{}, fmt.Errorf("--help and --version must be used alone")
 		}
 		return result, nil
@@ -184,20 +179,12 @@ func printReport(output io.Writer, report install.Report) {
 	if report.TargetMissing {
 		fmt.Fprintf(output, "would create target directory: %s\n", report.Target)
 	}
-	status := "complete"
-	if report.Partial() {
-		status = "partial"
-	}
 	fmt.Fprintf(output, "Complete Personal Agent Harness %s for %s: %s (lang=%s)\n", verb, report.Agent, report.Target, report.Locale)
-	fmt.Fprintf(output, "status=%s created=%d updated=%d unchanged=%d removed=%d local_modified=%d conflicts=%d\n",
-		status, len(report.Created), len(report.Updated), len(report.Unchanged), len(report.RemovedLegacy)+len(report.RemovedObsolete), len(report.LocalModified), len(report.Conflicts))
-	printItems(output, "preserved local modifications:", report.LocalModified)
+	fmt.Fprintf(output, "status=complete created=%d updated=%d unchanged=%d removed=%d\n",
+		len(report.Created), len(report.Updated), len(report.Unchanged), len(report.RemovedLegacy)+len(report.RemovedObsolete))
 	printItems(output, "removed legacy control-plane files:", report.RemovedLegacy)
 	printItems(output, "preserved project-owned legacy files:", report.PreservedLegacy)
 	printItems(output, "preserved blocks shared with another agent:", report.PreservedShared)
-	if len(report.Conflicts) > 0 {
-		fmt.Fprintln(output, "proposed upstream content was written under .autogo/conflicts/")
-	}
 	fmt.Fprintln(output, "Project progress is tracked in the root PROGRESS.md; existing content is preserved on reinstall.")
 }
 

@@ -173,7 +173,7 @@ graph 只拥有跨 Skill 的稳定主干：
 - Fast 不创建 Objective、正式 Plan 或正式 Review，也不调用 Standard 的 Intake 或 Close；Fast 条件失效时才从当前 Evidence 升级进入 Standard；
 - `autogo-change-intake`、`autogo-plan-write`、`autogo-plan-review`、`autogo-change-review` 与 `autogo-change-close` 表达 Standard 的固定门禁；
 - `autogo-investigate`、Spec、Design、Implement、TDD、Env、E2E 与 Deploy 系列根据各 Skill 的 frontmatter `description` 和当前事实按需调用，graph 不复制其细分触发条件；
-- `autogo-instruction-resolve`、`autogo-work-continue`、Harness 初始化/校验、`autogo-rally`、`autogo-doc-index`、Bug Report、Session Review 与 Harness Evolution 是入口、恢复或旁路能力，不得绕过固定门禁或改变状态 owner；
+- `autogo-instruction-resolve`、`autogo-work-continue`、Harness 初始化、`autogo-rally`、`autogo-doc-index`、Bug Report、Session Review 与 Harness Evolution 是入口、恢复或旁路能力，不得绕过固定门禁或改变状态 owner；
 - 任一普通失败都 Reconcile 到对应 owner，并从最近仍然必要的 Plan Review、执行、Change Review 或部署验证门禁重入；真实状态受损或继续会扩大影响时才止损或恢复。
 
 ### 5.3 分支与 Intake
@@ -210,7 +210,7 @@ Cancelled 用户明确取消 Objective
 - 只有 `Completed` 与 `Cancelled` 是终态。Review、测试、实现或部署 `FAIL` 不是终态，必须进入 Reconcile、止损或恢复。
 - `PROGRESS.md` 只保存 Objective、`还没开始` / `正在处理` / `已完成` 三态和正式 Plan 链接。
 - `Waiting` 时 Objective 保持 `正在处理`，当前 Plan 保持未勾选；等待原因、已完成准备和精确恢复条件写入产生等待的唯一事实 owner。
-- `Cancelled` 时先在 Journal 记录取消、已有资产、未完成事实和清理状态；随后从活动 `PROGRESS.md` 移除 Objective，但保留 Plan、Commit 和其他事实制品。
+- `Cancelled` 时记录取消、已有资产、未完成事实和清理状态，随后从活动 `PROGRESS.md` 移除 Objective，但保留 Plan、Commit 和其他事实制品；跨会话恢复有价值时再写 Journal。
 - `Completed` 只能由全部 Plan 的实际完成状态汇总得出。
 
 owner 边界：

@@ -4,14 +4,14 @@
 
 ## 背景与目标
 
-当前 Harness 要求真实浏览器 E2E 使用稳定 `SCN-*`，但没有定义 Agent 如何识别前端验收需要真实 UI、如何在浏览器控制与桌面 UI 控制能力之间选择，也没有阻止显式要求某一工具时被静默替代。目标是建立一套 Agent-neutral、能力优先且失败关闭的合同，使 Agent 能自主完成真实 UI 验收闭环，同时保留用户的显式工具约束。
+当前 Harness 需要定义 Agent 如何识别前端验收需要真实 UI、如何在浏览器控制与桌面 UI 控制能力之间选择，也必须阻止显式要求某一工具时被静默替代。目标是建立一套 Agent-neutral、能力优先且失败关闭的合同，使 Agent 能自主完成真实 UI 验收闭环，同时只在场景确有复用或交接价值时维护稳定 Scenario。
 
 ## 范围
 
 - 前端功能验收、页面或组件交互、视觉、响应式、浏览器兼容、真实用户旅程和截图取证的 E2E 路由。
 - 根据目标界面、URL、登录态、浏览器上下文、桌面或跨应用步骤选择当前 Agent 可用能力。
 - 对显式工具约束、能力可用性、权限、认证、环境和 Evidence 的失败关闭行为。
-- 场景运行失败后的调查、最小修复和同一 `SCN-*` 重验闭环。
+- 场景运行失败后的调查、最小修复和同一验收场景重验闭环。
 
 ## 非目标
 
@@ -33,8 +33,8 @@
 2. Agent 在运行前从当前可用 Skills、plugins、tools 与环境事实解析交互能力，不假设某个产品专属插件必然存在。用户显式指定的工具是硬约束；不可用、未授权或无法连接时返回 `BLOCKED` 和精确恢复条件，不得静默替换。
 3. 未指定工具时按最小充分能力选择：纯 Web 交互优先专用浏览器控制；依赖现有登录标签页或 browser profile 时选择外部浏览器控制；本地 Web 使用当前 Agent 推荐的隔离浏览器能力；只有桌面应用、系统对话框、文件选择器或跨应用步骤才增加桌面 UI 控制。场景同时跨越 Web 与非浏览器 UI 时才组合两类能力，并明确各自负责的步骤。
 4. 运行前必须预检目标 URL 或应用、环境、revision、测试数据、登录态、网站或应用授权、所需权限与可用能力。缺少必需条件时场景保持未完成并返回 `BLOCKED`；不得以低层测试或静态页面观察代替真实链路。
-5. 当前 Evidence 必须记录 `SCN-*`、实际选择的能力及原因、显式约束是否满足、revision、环境、URL 或应用、viewport、关键步骤、截图或录像引用、console/page/network 异常、API 或后台状态、清理结果和未验证项。敏感信息不得进入 Evidence。
-6. 应用行为失败返回 `FAIL`，保留证据并路由 Investigation / Implement；修复后必须用同一 `SCN-*` 重跑。只有当前真实场景 PASS 才能更新 Spec AC 与 Plan Item。能力、权限、认证或环境不足返回 `BLOCKED`，不伪造闭环。
+5. 当前 Evidence 必须记录实际选择的能力及原因、显式约束是否满足、revision、环境、URL 或应用、viewport、关键步骤、截图或录像引用、console/page/network 异常、API 或后台状态、清理结果和未验证项。重复运行或跨会话交接有价值时再关联稳定 Scenario。敏感信息不得进入 Evidence。
+6. 应用行为失败返回 `FAIL`，保留证据并路由 Investigation / Implement；修复后必须重跑同一验收场景。只有当前真实场景 PASS 才能更新 Spec AC 与 Plan Item。能力、权限、认证或环境不足返回 `BLOCKED`，不伪造闭环。
 
 ## 安全与 Human Gate
 
@@ -45,7 +45,7 @@
 ## 兼容边界
 
 - Codex 可以把 `Browser`、`Chrome` 与 `Computer Use` 映射到上述能力角色；其他 Agent 使用自身等价能力。跨 Agent 合同只验证选择语义、失败边界和 Evidence，不要求同名工具。
-- 已有不涉及 UI 的 `SCN-*` 无需补写浏览器或桌面能力；新建或实质更新的真实 UI Scenario 才必须声明交互上下文和显式约束。
+- 已有 Scenario 无需为统一格式补写字段；新建或实质更新的真实 UI Scenario 应声明交互上下文和显式约束。一次性局部验证不被强制创建 Scenario。
 - 历史 E2E Evidence 不回填新字段；当前交付只约束后续真实 UI 验收。
 
 ## 验收标准
@@ -54,15 +54,15 @@
 - [x] AC-002：显式工具约束不可被静默替代；缺少对应能力、授权或连接时结果为 `BLOCKED`。
 - [x] AC-003：纯 Web、外部浏览器上下文、桌面/跨应用和混合场景使用最小充分且 Agent-neutral 的能力选择规则。
 - [x] AC-004：Scenario 与 E2E Skill 在运行前预检交互上下文、环境、认证、权限和能力，并禁止以低层测试冒充真实 UI E2E。
-- [x] AC-005：Evidence 覆盖实际能力、revision、URL/应用、viewport、视觉与 console/page/network、API/后台、清理；失败修复后重跑同一 `SCN-*`。
-- [x] AC-006：严格 Harness 校验、资源测试和 Codex / Claude Code 隔离安装验收能机械阻止上述核心语义漂移。
+- [x] AC-005：Evidence 覆盖实际能力、revision、URL/应用、viewport、视觉与 console/page/network、API/后台、清理；失败修复后重跑同一验收场景。
+- [x] AC-006：源仓库资源测试和 Codex / Claude Code 隔离安装验收覆盖上述核心能力边界，不向目标项目发行 Harness 自检。
 
 ## 验收证据
 
 | 验收项 | 当前 Evidence |
 |---|---|
 | AC-001～AC-003 | `autogo-e2e-run` 的 frontmatter、输入、步骤、完成与失败边界已统一；资源语义测试和安装后内容断言 PASS |
-| AC-004～AC-005 | Scenario 参考样例、workspace 与 Change Review consumer 已同步；严格校验要求交互能力和显式约束 marker，`go test -count=1 ./internal/resources` PASS |
-| AC-006 | `make acceptance` PASS；Codex / Claude Code 均安装 68 个资源，两边严格 Harness 校验均为 `0 errors, 0 warnings` |
+| AC-004～AC-005 | Scenario 参考样例、workspace 与 Change Review consumer 已同步；`go test -count=1 ./internal/resources` PASS |
+| AC-006 | `make acceptance` PASS；Codex / Claude Code 均安装 65 个资源，不包含 Harness 自检 Skill |
 
 完整门禁 `make format-check`、`make test`、`make race`、`make vet`、`make cross-build`、`make acceptance` 与 `git diff --check` 当前均 PASS。

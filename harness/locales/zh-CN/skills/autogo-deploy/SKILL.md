@@ -28,7 +28,7 @@ description: "按当前路由完成预检、部署、健康验证和必要恢复
 6. 获得必要批准后执行部署
 7. 验证健康、指标、日志和核心场景
 8. 失败立即停止扩散并进入 Reconcile；真实状态受损或继续会扩大影响时执行已准备的回滚、补偿或隔离，否则保留现场调查并修复后重验
-9. 只有部署后验证通过才完成部署；Fast 返回根合同对账并进入 delivery Journal，Standard 才勾选对应 Phase Items 并按 Spec 规则更新 AC；不把部署细节写入 Plan 或 Progress
+9. 只有部署后验证通过才完成部署；Fast 返回根合同对账，Standard 才勾选对应 Phase Items 并按 Spec 规则更新 AC；不把部署细节写入 Plan 或 Progress
 
 ## 验证与完成
 - 实际运行版本与目标一致
