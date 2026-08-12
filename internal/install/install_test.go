@@ -128,6 +128,56 @@ func TestFreshInstallUsesOnlySelectedAgent(t *testing.T) {
 	}
 }
 
+func TestInstallReplacesPreexistingRootInstructionsFile(t *testing.T) {
+	tests := []struct {
+		agentName         string
+		instructionsFile  string
+		otherInstructions string
+	}{
+		{agentName: "codex", instructionsFile: "AGENTS.md", otherInstructions: "CLAUDE.md"},
+		{agentName: "claude-code", instructionsFile: "CLAUDE.md", otherInstructions: "AGENTS.md"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.agentName, func(t *testing.T) {
+			root := t.TempDir()
+			original := []byte("# Project-owned root instructions\n\nkeep this only when AutoGo is absent\n")
+			other := []byte("# Other Agent instructions\n\nkeep this file unchanged\n")
+			writeTestFile(t, filepath.Join(root, test.instructionsFile), original, 0o600)
+			writeTestFile(t, filepath.Join(root, test.otherInstructions), other, 0o640)
+
+			adapter, err := agent.Resolve(test.agentName)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var expected string
+			for _, block := range integrationCatalog.Blocks() {
+				if block.Path == agent.InstructionsToken && block.Name == "ROOT-CONTRACT" {
+					expected = adapter.Render(block.Content)
+				}
+			}
+			for _, file := range integrationCatalog.Files() {
+				if file.Path == agent.InstructionsToken {
+					expected = adapter.Render(file.Content)
+				}
+			}
+			if expected == "" {
+				t.Fatal("ROOT-CONTRACT resource not found")
+			}
+
+			if _, err := Install(Options{Target: root, Agent: test.agentName, AutogoVersion: integrationVersion}); err != nil {
+				t.Fatal(err)
+			}
+			if got := string(readTestFile(t, filepath.Join(root, test.instructionsFile))); got != expected {
+				t.Fatalf("root instructions were not replaced with the current resource:\n%s", got)
+			}
+			if got := readTestFile(t, filepath.Join(root, test.otherInstructions)); !reflect.DeepEqual(got, other) {
+				t.Fatalf("other Agent instructions changed to %q", got)
+			}
+		})
+	}
+}
+
 func TestInstallPreservesExistingProjectSeeds(t *testing.T) {
 	root := t.TempDir()
 	readmePath := filepath.Join(root, "docs", "specs", "README.md")
@@ -247,8 +297,8 @@ func TestInstallIsIdempotent(t *testing.T) {
 	if got := readTestFile(t, filepath.Join(root, "AGENTS.md")); !reflect.DeepEqual(got, beforeInstructions) {
 		t.Fatal("root instructions changed on identical reinstall")
 	}
-	if got := strings.Count(string(beforeInstructions), marker("ROOT-CONTRACT", true, markerPrefix)); got != 1 {
-		t.Fatalf("root managed block count = %d, want 1", got)
+	if strings.Contains(string(beforeInstructions), marker("ROOT-CONTRACT", true, markerPrefix)) {
+		t.Fatal("root instructions still contain a managed block marker")
 	}
 }
 
@@ -342,6 +392,49 @@ func TestManifestDropsRetiredCatalogDigest(t *testing.T) {
 	}
 	if got := readTestFile(t, path); strings.Contains(string(got), "catalog_digest") {
 		t.Fatalf("retired catalog digest remains after reinstall: %s", got)
+	}
+}
+
+func TestInstallMigratesRootManagedBlockToManagedFile(t *testing.T) {
+	tests := []struct {
+		agentName        string
+		instructionsFile string
+	}{
+		{agentName: "codex", instructionsFile: "AGENTS.md"},
+		{agentName: "claude-code", instructionsFile: "CLAUDE.md"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.agentName, func(t *testing.T) {
+			root := t.TempDir()
+			writeTestFile(t, filepath.Join(root, test.instructionsFile), []byte("# Project rules\n\n"+renderBlock("ROOT-CONTRACT", "old root contract")+"\n"), 0o600)
+
+			state := newManifest(test.agentName, integrationVersion, integrationCatalog)
+			state.ManagedBlocks[test.instructionsFile] = "ROOT-CONTRACT"
+			data, err := encodeManifest(state)
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeTestFile(t, filepath.Join(root, filepath.FromSlash(manifestRelative(test.agentName))), data, 0o644)
+
+			if _, err := Install(Options{Target: root, Agent: test.agentName, AutogoVersion: integrationVersion}); err != nil {
+				t.Fatal(err)
+			}
+			got := string(readTestFile(t, filepath.Join(root, test.instructionsFile)))
+			if strings.Contains(got, "# Project rules") || strings.Contains(got, "ROOT-CONTRACT") || !strings.Contains(got, "Fast = 明确 AND 局部 AND 可逆 AND 可验") {
+				t.Fatalf("root block did not migrate to a managed file: %q", got)
+			}
+			migrated, found, err := loadManifest(root, test.agentName, integrationCatalog)
+			if err != nil || !found {
+				t.Fatalf("load migrated manifest: found=%v err=%v", found, err)
+			}
+			if !containsString(migrated.ManagedFiles, test.instructionsFile) {
+				t.Fatalf("root file is not managed after migration: %#v", migrated.ManagedFiles)
+			}
+			if _, exists := migrated.ManagedBlocks[test.instructionsFile]; exists {
+				t.Fatalf("retired root block remains managed: %#v", migrated.ManagedBlocks)
+			}
+		})
 	}
 }
 
@@ -650,22 +743,26 @@ func TestInstallOverwritesManagedFilesWithoutBackup(t *testing.T) {
 	assertNotExists(t, filepath.Join(root, ".autogo", "conflicts"))
 }
 
-func TestInstallOverwritesManagedBlockAndPreservesProjectContent(t *testing.T) {
+func TestInstallOverwritesDocsManagedBlockAndPreservesProjectContent(t *testing.T) {
 	root := t.TempDir()
 	options := Options{Target: root, Agent: "codex", AutogoVersion: integrationVersion}
 	if _, err := Install(options); err != nil {
 		t.Fatal(err)
 	}
 
-	path := filepath.Join(root, "AGENTS.md")
-	const expected = "Fast = 明确 AND 局部 AND 可逆 AND 可验"
-	const corrupted = "Fast = CORRUPTED"
-	const projectContent = "project-owned-root-content"
+	path := filepath.Join(root, "docs", "AGENTS.md")
+	const corrupted = "corrupted docs contract"
+	const projectContent = "project-owned-docs-content"
 	installed := string(readTestFile(t, path))
-	modified := strings.Replace(installed, expected, corrupted, 1) + "\n" + projectContent + "\n"
-	if modified == installed+"\n"+projectContent+"\n" {
-		t.Fatal("managed block fixture did not change the expected text")
+	expected, found, err := extractBlock(installed, "DOCS-CONTRACT", markerPrefix)
+	if err != nil || !found {
+		t.Fatalf("extract installed docs contract: found=%v err=%v", found, err)
 	}
+	modified, err := replaceOrInsertBlock(installed, "DOCS-CONTRACT", corrupted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	modified += "\n" + projectContent + "\n"
 	writeTestFile(t, path, []byte(modified), 0o600)
 	if err := os.Chmod(path, 0o600); err != nil {
 		t.Fatal(err)
@@ -675,8 +772,9 @@ func TestInstallOverwritesManagedBlockAndPreservesProjectContent(t *testing.T) {
 		t.Fatal(err)
 	}
 	final := string(readTestFile(t, path))
-	if !strings.Contains(final, expected) || strings.Contains(final, corrupted) {
-		t.Fatalf("managed block did not converge to current resource: %q", final)
+	actual, found, err := extractBlock(final, "DOCS-CONTRACT", markerPrefix)
+	if err != nil || !found || actual.Body != expected.Body {
+		t.Fatalf("docs managed block did not converge: found=%v body=%q err=%v", found, actual.Body, err)
 	}
 	if !strings.Contains(final, projectContent) {
 		t.Fatalf("install removed content outside the managed block: %q", final)
@@ -739,7 +837,7 @@ func TestRetiredManifestResourcesAreRemovedWithoutBackup(t *testing.T) {
 		t.Fatalf("retired managed skill was not reported: %#v", report.RemovedObsolete)
 	}
 	finalClaude := string(readTestFile(t, claudePath))
-	if strings.Contains(finalClaude, "CLAUDE-BRIDGE") || !strings.Contains(finalClaude, marker("ROOT-CONTRACT", true, markerPrefix)) {
+	if strings.Contains(finalClaude, "CLAUDE-BRIDGE") || finalClaude != claudeText {
 		t.Fatalf("retired bridge cleanup changed the current root contract: %q", finalClaude)
 	}
 	assertNotExists(t, filepath.Join(root, ".autogo", "backups"))
@@ -763,24 +861,21 @@ func TestTwoAgentsCoexistWithOneSharedDocsBlock(t *testing.T) {
 	if _, err := Install(Options{Target: root, Agent: "claude-code", AutogoVersion: integrationVersion}); err != nil {
 		t.Fatalf("install claude-code: %v", err)
 	}
-	codexBlock, found, err := extractBlock(string(readTestFile(t, filepath.Join(root, "AGENTS.md"))), "ROOT-CONTRACT", markerPrefix)
-	if err != nil || !found {
-		t.Fatalf("extract Codex root contract: found=%v err=%v", found, err)
-	}
-	claudeBlock, found, err := extractBlock(string(readTestFile(t, filepath.Join(root, "CLAUDE.md"))), "ROOT-CONTRACT", markerPrefix)
-	if err != nil || !found {
-		t.Fatalf("extract Claude root contract: found=%v err=%v", found, err)
-	}
+	codexInstructions := string(readTestFile(t, filepath.Join(root, "AGENTS.md")))
+	claudeInstructions := string(readTestFile(t, filepath.Join(root, "CLAUDE.md")))
 	normalizeInstructions := func(value string) string {
 		return strings.NewReplacer("AGENTS.md", "{{INSTRUCTIONS_FILE}}", "CLAUDE.md", "{{INSTRUCTIONS_FILE}}").Replace(value)
 	}
-	if normalizeInstructions(codexBlock.Body) != normalizeInstructions(claudeBlock.Body) {
+	if normalizeInstructions(codexInstructions) != normalizeInstructions(claudeInstructions) {
 		t.Fatal("Codex and Claude root contracts are not projections of one shared body")
 	}
 	for _, marker := range []string{"Fast = 明确 AND 局部 AND 可逆 AND 可验", "Observe → Understand → Decide → Act → Verify → Reconcile → Close", "autogo-change-intake<br/>Objective / Scope", "autogo-plan-write<br/>至少一份正式 Plan", "autogo-change-review", "autogo-deploy<br/>预检 / Human Gate / 部署后验证", "autogo-change-close", "Waiting", "Cancelled"} {
-		if !strings.Contains(codexBlock.Body, marker) || !strings.Contains(claudeBlock.Body, marker) {
+		if !strings.Contains(codexInstructions, marker) || !strings.Contains(claudeInstructions, marker) {
 			t.Errorf("installed root contracts are missing workflow marker %q", marker)
 		}
+	}
+	if strings.Contains(codexInstructions, "AGENT-HARNESS:BEGIN ROOT-CONTRACT") || strings.Contains(claudeInstructions, "AGENT-HARNESS:BEGIN ROOT-CONTRACT") {
+		t.Fatal("root instructions contain retired managed block markers")
 	}
 	assertRegularFile(t, filepath.Join(root, ".agents", "skills", "autogo-change-intake", "SKILL.md"))
 	assertRegularFile(t, filepath.Join(root, ".claude", "skills", "autogo-change-intake", "SKILL.md"))
@@ -917,18 +1012,19 @@ func TestInstallRejectsSymlinkedAgentDirectory(t *testing.T) {
 	assertNotExists(t, filepath.Join(root, ".autogo"))
 }
 
-func TestInstallRollsBackWhenManagedBlockIsInvalid(t *testing.T) {
+func TestInstallRollsBackWhenDocsManagedBlockIsInvalid(t *testing.T) {
 	root := t.TempDir()
-	original := []byte("# Project rules\n\n<!-- AGENT-HARNESS:BEGIN ROOT-CONTRACT -->\nbroken\n")
-	writeTestFile(t, filepath.Join(root, "AGENTS.md"), original, 0o644)
+	original := []byte("# Project docs rules\n\n<!-- AGENT-HARNESS:BEGIN DOCS-CONTRACT -->\nbroken\n")
+	path := filepath.Join(root, "docs", "AGENTS.md")
+	writeTestFile(t, path, original, 0o644)
 
 	if _, err := Install(Options{Target: root, Agent: "codex", AutogoVersion: integrationVersion}); err == nil || !strings.Contains(err.Error(), "unbalanced managed block") {
 		t.Fatalf("invalid managed block error = %v", err)
 	}
-	if got := readTestFile(t, filepath.Join(root, "AGENTS.md")); !reflect.DeepEqual(got, original) {
-		t.Fatalf("root instructions changed after rollback: %q", got)
+	if got := readTestFile(t, path); !reflect.DeepEqual(got, original) {
+		t.Fatalf("docs instructions changed after rollback: %q", got)
 	}
-	for _, relative := range []string{".agents", ".autogo", "docs", "PROGRESS.md"} {
+	for _, relative := range []string{".agents", ".autogo", "AGENTS.md", "PROGRESS.md"} {
 		assertNotExists(t, filepath.Join(root, relative))
 	}
 }
@@ -939,7 +1035,7 @@ func TestInstallRollbackRestoresPreexistingEmptyAgentDirectory(t *testing.T) {
 	if err := os.Mkdir(agentDirectory, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	writeTestFile(t, filepath.Join(root, "AGENTS.md"), []byte("<!-- AGENT-HARNESS:BEGIN ROOT-CONTRACT -->\nbroken\n"), 0o644)
+	writeTestFile(t, filepath.Join(root, "docs", "AGENTS.md"), []byte("<!-- AGENT-HARNESS:BEGIN DOCS-CONTRACT -->\nbroken\n"), 0o644)
 
 	if _, err := Install(Options{Target: root, Agent: "codex", AutogoVersion: integrationVersion}); err == nil {
 		t.Fatal("expected invalid managed block to fail")

@@ -39,12 +39,12 @@
       "name": "DOCS-README"
     },
     {
-      "id": "block:root-contract",
-      "kind": "block",
+      "id": "root-contract.md",
+      "kind": "file",
       "scope": "locale",
       "source": "blocks/root-contract.md",
       "target": "{{INSTRUCTIONS_FILE}}",
-      "name": "ROOT-CONTRACT"
+      "mode": "0644"
     },
     {
       "id": "seed:docs/architecture/INDEX.md",

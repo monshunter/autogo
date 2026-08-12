@@ -84,6 +84,9 @@ acceptance: prepare-temp
 	cd "$(TEMP_DIR)" && test ! -e autogo-home/harness/stale-resource
 	cd "$(TEMP_DIR)" && test ! -e autogo-home/bin && test ! -e autogo-home/packs
 	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo --version
+	mkdir -p "$(TEMP_DIR)/codex-project" "$(TEMP_DIR)/claude-project"
+	printf '%s\n' 'preexisting Codex root instructions' > "$(TEMP_DIR)/codex-project/AGENTS.md"
+	printf '%s\n' 'preexisting Claude root instructions' > "$(TEMP_DIR)/claude-project/CLAUDE.md"
 	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo --lang zh-CN --install --target codex-project
 	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i --agent claude-code claude-project
 	cd "$(TEMP_DIR)" && test -f codex-project/AGENTS.md && test -f codex-project/docs/AGENTS.md
@@ -103,6 +106,8 @@ acceptance: prepare-temp
 	cd "$(TEMP_DIR)" && ! grep -Eq '"(hash|catalog_digest|harness_version)"' codex-project/.autogo/manifests/codex.json
 	cd "$(TEMP_DIR)" && grep -q 'Fast = 明确 AND 局部 AND 可逆 AND 可验' codex-project/AGENTS.md
 	cd "$(TEMP_DIR)" && grep -q 'autogo-change-review' claude-project/CLAUDE.md
+	cd "$(TEMP_DIR)" && ! grep -q 'preexisting Codex root instructions\|AGENT-HARNESS:BEGIN ROOT-CONTRACT' codex-project/AGENTS.md
+	cd "$(TEMP_DIR)" && ! grep -q 'preexisting Claude root instructions\|AGENT-HARNESS:BEGIN ROOT-CONTRACT' claude-project/CLAUDE.md
 	cd "$(TEMP_DIR)" && printf '%s\n' '# Project-owned Specs rules' > codex-project/docs/specs/README.md
 	cd "$(TEMP_DIR)" && printf '%s\n' 'project-owned state' >> codex-project/PROGRESS.md && chmod 0600 codex-project/PROGRESS.md
 	cd "$(TEMP_DIR)" && printf '%s\n' 'local skill edit' >> codex-project/.agents/skills/autogo-change-close/SKILL.md
@@ -114,7 +119,7 @@ acceptance: prepare-temp
 	cd "$(TEMP_DIR)" && mode="$$(stat -c '%a' codex-project/PROGRESS.md 2>/dev/null || stat -f '%Lp' codex-project/PROGRESS.md)" && test "$$mode" = 600
 	cd "$(TEMP_DIR)" && ! grep -q 'local skill edit' codex-project/.agents/skills/autogo-change-close/SKILL.md
 	cd "$(TEMP_DIR)" && grep -q 'Fast = 明确 AND 局部 AND 可逆 AND 可验' codex-project/AGENTS.md
-	cd "$(TEMP_DIR)" && grep -qx 'project-owned-root' codex-project/AGENTS.md
+	cd "$(TEMP_DIR)" && ! grep -q 'project-owned-root\|AGENT-HARNESS:BEGIN ROOT-CONTRACT' codex-project/AGENTS.md
 	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i coexist-project
 	cd "$(TEMP_DIR)" && printf '%s\n' 'shared state' >> coexist-project/PROGRESS.md
 	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i --agent claude-code coexist-project

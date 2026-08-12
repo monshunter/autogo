@@ -319,11 +319,11 @@ autogo-rally
 
 ## 8. 安装与更新安全
 
-AutoGo 使用托管区块和只记录路径所有权的 Manifest：
+AutoGo 使用完整管理文件、托管区块和只记录路径所有权的 Manifest：
 
-1. 保留项目已有治理文件和 docs 内容；
-2. AutoGo 管理文件每次安装都覆盖为当前资源；
-3. 托管区块每次替换区块正文，区块外项目内容和文件权限保持不变；
+1. 所选 Agent 的根 `AGENTS.md` 或 `CLAUDE.md` 每次整文件覆盖为当前 `ROOT-CONTRACT`；
+2. 其他 AutoGo 管理文件每次安装都覆盖为当前资源；
+3. docs 托管区块每次替换区块正文，区块外项目内容和文件权限保持不变；
 4. project seed 只在缺失时创建，已有内容和权限始终保留；
 5. 每次写入由内存事务快照保护，安装后验证失败时回滚本轮变更，不持久化备份或冲突候选；
 6. Manifest 只记录安装生命周期和路径所有权，不参与 Agent 的任务编排。
@@ -383,9 +383,10 @@ Go 格式、单元测试、竞态检查、静态检查和交叉编译仍在项�
 - `zh-CN` 默认/显式选择、尚未发行的 `en-US` 拒绝、资源包缺失 fail closed；
 - dry-run、幂等更新和非法 Agent 拒绝；
 - 生成项目中的 24 个 `autogo-` 前缀 Skill、Agent 对应目录、模板、治理文件、Manifest 和具体正文，且不生成共享 `internal/`、`templates/workspace/` 或 `workflows/` 目录；
+- 已有根 `AGENTS.md` / `CLAUDE.md` 被所选 Agent 的当前治理正文直接替换，未选择 Agent 的根治理文件保持不变；
 - 两种 Agent 的 Skill 内容不引用另一种 Agent 的专属路径，共存项目只保留一个共享 docs 区块。
 
-Go 测试覆盖资源结构和 symlink 拒绝、覆盖更新、托管区块外内容保护、旧 Manifest 升级、旧版本迁移、Manifest 防伪、安装后验证和事务回滚。其他独立命令分别执行隔离 `AUTOGO_HOME` 安装、Linux/macOS amd64/arm64 交叉构建和 diff 检查。`temp/` 不属于发行内容；验收后保留隔离安装根与三个生成项目，方便直接检查。
+Go 测试覆盖资源结构和 symlink 拒绝、根治理文件整文件覆盖、docs 托管区块外内容保护、旧 Manifest 升级、旧版本迁移、Manifest 防伪、安装后验证和事务回滚。其他独立命令分别执行隔离 `AUTOGO_HOME` 安装、Linux/macOS amd64/arm64 交叉构建和 diff 检查。`temp/` 不属于发行内容；验收后保留隔离安装根与三个生成项目，方便直接检查。
 
 ## 11. 核心边界
 

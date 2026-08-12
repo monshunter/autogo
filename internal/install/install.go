@@ -106,6 +106,9 @@ func renderCatalog(adapter agent.Adapter, catalog resources.Catalog) ([]rendered
 
 func renderAssetRelative(adapter agent.Adapter, assetPath string) string {
 	path := filepath.FromSlash(assetPath)
+	if assetPath == adapter.InstructionsFile {
+		return filepath.ToSlash(path)
+	}
 	if assetPath == "skills" || strings.HasPrefix(assetPath, "skills/") {
 		return filepath.ToSlash(filepath.Join(adapter.AgentDir, path))
 	}
@@ -256,11 +259,6 @@ func Install(options Options) (report Report, returnedError error) {
 		_, legacyWholeFiles, err = migrateLegacy(root, adapter, options.DryRun, tx, &report)
 		if err != nil {
 			return report, err
-		}
-		if hasLegacyProjection {
-			if err := migrateLegacyProjectionClaudeBridge(root, legacyProjection, adapter, options.DryRun, tx, &report); err != nil {
-				return report, err
-			}
 		}
 	}
 

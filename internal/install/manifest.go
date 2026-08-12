@@ -112,8 +112,11 @@ func isRetiredManagedFile(agentName, relative string) bool {
 }
 
 var retiredManagedBlocks = map[string]map[string][]string{
+	"codex": {
+		"AGENTS.md": {"ROOT-CONTRACT"},
+	},
 	"claude-code": {
-		"CLAUDE.md": {"CLAUDE-BRIDGE"},
+		"CLAUDE.md": {"CLAUDE-BRIDGE", "ROOT-CONTRACT"},
 	},
 }
 

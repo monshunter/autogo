@@ -74,7 +74,7 @@ func TestLegacyProjectionMigratesOneSelectedAgentAtATime(t *testing.T) {
 	assertNotExists(t, filepath.Join(root, ".claude/skills/continue/SKILL.md"))
 	assertNotExists(t, filepath.Join(root, ".claude/skills/evo/SKILL.md"))
 	claudeInstructions := string(readTestFile(t, filepath.Join(root, "CLAUDE.md")))
-	if strings.Contains(claudeInstructions, "CLAUDE-BRIDGE") || !strings.Contains(claudeInstructions, marker("ROOT-CONTRACT", true, markerPrefix)) {
+	if strings.Contains(claudeInstructions, "CLAUDE-BRIDGE") || strings.Contains(claudeInstructions, marker("ROOT-CONTRACT", true, markerPrefix)) || !strings.Contains(claudeInstructions, "Fast = 明确 AND 局部 AND 可逆 AND 可验") {
 		t.Fatalf("Claude bridge was not migrated to root contract: %q", claudeInstructions)
 	}
 	assertNotExists(t, filepath.Join(root, ".autogo", "backups"))
@@ -154,6 +154,9 @@ func TestLegacyProjectionMigrationResumesAfterNoMigrateRun(t *testing.T) {
 	if got := string(readTestFile(t, filepath.Join(root, ".claude", "skills", "spec-write", "SKILL.md"))); got != "old Claude skill\n" {
 		t.Fatalf("Claude no-migrate run changed old skill to %q", got)
 	}
+	if got := string(readTestFile(t, filepath.Join(root, "CLAUDE.md"))); strings.Contains(got, "CLAUDE-BRIDGE") || !strings.Contains(got, "Fast = 明确 AND 局部 AND 可逆 AND 可验") {
+		t.Fatalf("Claude no-migrate run did not install the current root file: %q", got)
+	}
 	assertRegularFile(t, oldManifestPath)
 
 	if _, err := Install(Options{Target: root, Agent: "codex", AutogoVersion: integrationVersion, NoMigrateLegacy: true}); err != nil {
@@ -175,15 +178,16 @@ func TestLegacyProjectionMigrationResumesAfterNoMigrateRun(t *testing.T) {
 	if got := string(readTestFile(t, filepath.Join(root, "AGENTS.md"))); strings.Contains(got, "old root contract") {
 		t.Fatalf("resumed migration did not refresh old Codex block: %q", got)
 	}
-	// Claude's old projection is still pending even though its new manifest was
-	// created by --no-migrate-legacy. The shared legacy manifest must remain.
+	// Claude's old skills are still pending even though its root file and new
+	// manifest were created by --no-migrate-legacy. The shared legacy manifest
+	// must remain until those old skills are migrated.
 	assertRegularFile(t, oldManifestPath)
 	if got := string(readTestFile(t, filepath.Join(root, ".claude", "skills", "spec-write", "SKILL.md"))); got != "old Claude skill\n" {
 		t.Fatalf("Codex migration consumed Claude ownership: %q", got)
 	}
 	assertRegularFile(t, filepath.Join(root, ".claude", "skills", "continue", "SKILL.md"))
-	if got := string(readTestFile(t, filepath.Join(root, "CLAUDE.md"))); !strings.Contains(got, "CLAUDE-BRIDGE") {
-		t.Fatalf("Codex migration consumed Claude bridge: %q", got)
+	if got := string(readTestFile(t, filepath.Join(root, "CLAUDE.md"))); strings.Contains(got, "CLAUDE-BRIDGE") || !strings.Contains(got, "Fast = 明确 AND 局部 AND 可逆 AND 可验") {
+		t.Fatalf("Codex migration changed Claude root ownership: %q", got)
 	}
 
 	_, err = Install(Options{Target: root, Agent: "claude-code", AutogoVersion: integrationVersion})
@@ -202,10 +206,10 @@ func TestLegacyProjectionMigrationResumesAfterNoMigrateRun(t *testing.T) {
 	assertNotExists(t, oldManifestPath)
 }
 
-func TestLegacyProjectionClaudeBridgeMigrationPreservesTargetFile(t *testing.T) {
+func TestMalformedLegacyClaudeBridgeConvergesToManagedRootFile(t *testing.T) {
 	root := t.TempDir()
 	const bridgeBody = "old Claude bridge"
-	bridgeFile := renderBlock("CLAUDE-BRIDGE", bridgeBody) + "\n"
+	bridgeFile := marker("CLAUDE-BRIDGE", true, markerPrefix) + "\n" + bridgeBody + "\n"
 	writeTestFile(t, filepath.Join(root, "CLAUDE.md"), []byte(bridgeFile), 0o600)
 
 	oldState := legacyProjectionManifest{
@@ -228,10 +232,10 @@ func TestLegacyProjectionClaudeBridgeMigrationPreservesTargetFile(t *testing.T) 
 	}
 	claudePath := filepath.Join(root, "CLAUDE.md")
 	got := string(readTestFile(t, claudePath))
-	if strings.Contains(got, "CLAUDE-BRIDGE") || !strings.Contains(got, marker("ROOT-CONTRACT", true, markerPrefix)) {
+	if strings.Contains(got, "CLAUDE-BRIDGE") || strings.Contains(got, marker("ROOT-CONTRACT", true, markerPrefix)) || !strings.Contains(got, "Fast = 明确 AND 局部 AND 可逆 AND 可验") {
 		t.Fatalf("CLAUDE.md was not migrated in place: %q", got)
 	}
-	if info, err := os.Stat(claudePath); err != nil || info.Mode().Perm() != 0o600 {
+	if info, err := os.Stat(claudePath); err != nil || info.Mode().Perm() != 0o644 {
 		t.Fatalf("CLAUDE.md mode after migration: info=%v err=%v", info, err)
 	}
 }

@@ -29,7 +29,7 @@ AutoGo 必须满足以下目标：
 2. 默认安装 Codex，允许显式选择 Claude Code，并允许二者在同一项目共存；
 3. 将 Harness 正文作为外置资源维护，不把 Skill、治理区块或参考样例嵌入 Go 源码；
 4. 在写入项目之前验证资源身份、路径、文件类型和登记完整性；
-5. 为目标项目一次性提供完整治理区块、24 个 Skill、12 份参考样例、全局 Progress 入口和 10 个 docs 工作区；
+5. 为目标项目一次性提供完整根治理文件、docs 治理区块、24 个 Skill、12 份参考样例、全局 Progress 入口和 10 个 docs 工作区；
 6. 对已有项目采用明确的所有权模型：管理文件覆盖，托管区块只替换区块正文，project seed 只在缺失时创建；
 7. 用项目 Manifest 只记录安装 owner、管理路径和托管区块名称，不保存内容 checksum，也不建立任务 Runtime 或第二状态机；
 8. 仅发行 `zh-CN` Harness；
@@ -204,7 +204,7 @@ harness/
 - `default_locale`：`zh-CN`；
 - `supported_locales`：仅 `zh-CN`；
 - 资源总数：65；
-- 资源类型：3 个 block、41 个 file、21 个 seed。
+- 资源类型：2 个 block、42 个 file、21 个 seed。
 
 ### 6.2 资源条目
 
@@ -332,15 +332,15 @@ seed 合同：
 
 - 路径缺失时创建；
 - 内容等于当前资源时保持不变，否则直接覆盖为当前资源；
+- 所选 Agent 的根 `AGENTS.md` 或 `CLAUDE.md` 是完整管理文件，已有内容和旧 `ROOT-CONTRACT` marker 均被当前资源直接替换；
 - 当前 catalog 不再包含的管理文件直接删除，但仍被另一 Agent Manifest 持有的共享文件保留；
 - 路径为 symlink、目录或其他非普通文件时 fail closed；
 - 不创建备份或冲突候选，不根据旧 checksum 猜测本地修改意图。
 
 ### 8.4 托管区块
 
-当前三个托管区块为：
+当前两个托管区块为：
 
-- 根治理文件的 `ROOT-CONTRACT`；
 - docs 治理文件的 `DOCS-CONTRACT`；
 - `docs/README.md` 的 `DOCS-README`。
 
@@ -378,7 +378,7 @@ managed_blocks
 notes
 ```
 
-Manifest 只拥有当前 catalog 允许的管理路径和托管区块名称；`managed_files` 是路径列表，`managed_blocks` 是目标路径到区块名称的映射，不保存内容 checksum。schema 1/2 只用于兼容读取和迁移，旧哈希不参与新安装决策。Manifest 是安装生命周期元数据，不是 Agent Memory、Progress 或任务编排状态。
+Manifest 只拥有当前 catalog 允许的管理路径和托管区块名称；`managed_files` 是路径列表，`managed_blocks` 是目标路径到区块名称的映射，不保存内容 checksum。schema 1/2 只用于兼容读取和迁移，旧哈希不参与新安装决策；上一版 Manifest 中根治理文件的 `ROOT-CONTRACT` block 仍可读取，并在安装时收敛为完整文件所有权。Manifest 是安装生命周期元数据，不是 Agent Memory、Progress 或任务编排状态。
 
 ### 8.7 多 Agent 共存
 
@@ -392,7 +392,7 @@ autogo -i -a claude-code
 共存合同：
 
 - `.agents/skills/` 与 `.claude/skills/` 分别归各自 Agent；
-- 非 Skill file、seed 和 `docs/README.md` 托管区块共享；
+- 根 `AGENTS.md` 与 `CLAUDE.md` 分别归对应 Agent；其余非 Skill file、seed 和 `docs/README.md` 托管区块共享；
 - 每个 Agent 使用独立 Manifest；
 - 更新一个 Agent 不得删除另一 Agent 专属内容；
 - 两个 Agent 必须使用同一 locale；
@@ -492,7 +492,7 @@ Standard 是 Fast 任一条件为否或未知时的持久化路由。第一次�
 
 Spec、Design、Scenario、Journal、Session Review 与 Harness Evolution 只在当前任务确有长期合同、复用、恢复或演进价值时调用，沿用项目既有文档约定，不是固定关闭门禁。前端功能、交互、视觉、响应式或真实用户旅程需要 UI Evidence 时，E2E Skill 从当前 Agent 可用能力中选择最小充分的浏览器控制或桌面 UI 控制；显式指定的工具不可替代，能力、授权、认证或环境不足时 `BLOCKED`。
 
-根治理区块使用 `Observe → Understand → Decide → Act → Verify → Reconcile → Close` 作为每个 Phase Item、修复和恢复动作的内层工程循环，并维护一张精简 Skill graph。graph 表达 Fast 收口与升级边界、Standard 固定门禁、能力分组、部署顺序、失败回流和多 Plan 推进，不复制各 Skill 的细分触发条件。
+根治理文件使用 `Observe → Understand → Decide → Act → Verify → Reconcile → Close` 作为每个 Phase Item、修复和恢复动作的内层工程循环，并维护一张精简 Skill graph。graph 表达 Fast 收口与升级边界、Standard 固定门禁、能力分组、部署顺序、失败回流和多 Plan 推进，不复制各 Skill 的细分触发条件。
 
 Standard 不使用风险分数或等级，直接从实际信号选择控制：目标未知时调查，跨组件/公共契约/数据语义时做系统与兼容验证，并发容量时验证阈值和恢复，新增或切换外部依赖、跨边界拓扑或未知环境变化时检查超时幂等与降级，Secret/权限时安全审查，未获授权的生产动作、破坏性、计费或公开影响时准备 Diff、备份、止损、回滚和 Human Gate，普通局部风险使用定向测试。部署类型和目标环境本身不替代这些事实判断。
 
@@ -540,7 +540,7 @@ Harness
   autogo-rally
 ```
 
-每个 Skill 目录名必须使用 `autogo-` 前缀。`SKILL.md` 的 frontmatter 只包含 `name` 和 `description`，其中 `name` 必须等于直接父目录名。跨 Skill 主路径和失败回流只在根治理区块的精简 Skill graph 维护，Skill 内不复制路由章节；graph 不替代各 Skill description 的加载前触发判断。
+每个 Skill 目录名必须使用 `autogo-` 前缀。`SKILL.md` 的 frontmatter 只包含 `name` 和 `description`，其中 `name` 必须等于直接父目录名。跨 Skill 主路径和失败回流只在根治理文件的精简 Skill graph 维护，Skill 内不复制路由章节；graph 不替代各 Skill description 的加载前触发判断。
 
 ### 10.2 Skill 自包含资源
 
@@ -624,7 +624,7 @@ project/project-context.md
 3. 只读取普通资源文件，只写普通目标文件；
 4. 资源树包含未登记、缺失或非普通文件时 fail closed；
 5. Manifest 不能认领 catalog 之外的项目文件或区块；
-6. 管理文件和托管区块正文按当前资源覆盖，project seed 与托管区块外内容保持项目所有权；
+6. 根治理文件和其他管理文件按当前资源整文件覆盖，托管区块只覆盖正文，project seed 与 docs 托管区块外内容保持项目所有权；
 7. 安装后结果验证失败时必须在 Manifest 发布前回滚；
 8. 事务失败必须恢复本轮开始前状态；
 9. dry-run 不得产生文件系统副作用；
@@ -639,7 +639,7 @@ AutoGo 交付满足以下条件才算完成：
 1. CLI、资源包、Adapter、安装器和 Harness 内容使用同一套当前语义；
 2. 资源 catalog 与资源树的路径、类型和登记关系一致；
 3. Codex 与 Claude Code 均能获得完整且相互隔离的原生 Skill；
-4. 项目共享内容可安全共存，seed 和托管区块外内容得到保护；
+4. 项目共享内容可安全共存，seed 和 docs 托管区块外内容得到保护；
 5. 重复安装结果幂等；
 6. 覆盖、dry-run、symlink、损坏资源、迁移和事务失败路径有当前测试；
 7. Progress、正式 Plan、Skill 路由和 docs 边界由源仓库测试覆盖，不向目标项目发行 Harness 自检；
@@ -657,7 +657,7 @@ AutoGo 交付满足以下条件才算完成：
 - AC-CLI-004：资源根遵循显式参数、环境变量、个人安装目录的优先级。
 - AC-CLI-005：资源缺失、未登记、路径不安全、symlink 或非普通文件时拒绝安装。
 - AC-CLI-006：dry-run 对存在和不存在的 target 都不写入。
-- AC-RES-001：catalog 固定包含 3 个 block、41 个 file、21 个 seed。
+- AC-RES-001：catalog 固定包含 2 个 block、42 个 file、21 个 seed。
 - AC-RES-002：24 个 Skill、3 个脚本和 12 份参考样例均由 catalog 登记。
 - AC-RES-003：资源树不存在未登记文件、缺失文件和非法路径。
 
@@ -671,11 +671,12 @@ AutoGo 交付满足以下条件才算完成：
 - AC-INS-006：安装不创建 Runtime、WORKGRAPH、真实任务制品或业务组件治理文件。
 - AC-INS-007：重复安装保持幂等；seed 的内容和权限在重装下保持不变。
 - AC-INS-008：同一项目安装两个 Agent 后，两个 Manifest、两个 Skill 根和一份共享 Progress 同时存在。
+- AC-INS-009：所选 Agent 的根治理文件已存在时，安装结果整文件等于当前 `ROOT-CONTRACT`，不保留原内容或 managed block marker；另一 Agent 的根治理文件保持不变。
 
 ### 14.3 更新与恢复
 
 - AC-UPD-001：管理文件和托管区块正文每次安装都收敛到当前资源。
-- AC-UPD-002：托管区块外内容和已有 project seed 内容、权限保持不变。
+- AC-UPD-002：docs 托管区块外内容和已有 project seed 内容、权限保持不变；根治理文件按完整管理文件覆盖。
 - AC-UPD-003：安装不创建持久化备份或冲突候选。
 - AC-UPD-004：不再属于 catalog 的管理内容在未被另一 Agent 持有时删除。
 - AC-UPD-005：任一步骤失败后恢复文件、权限和原有空目录。
@@ -683,7 +684,7 @@ AutoGo 交付满足以下条件才算完成：
 
 ### 14.4 Harness 行为
 
-- AC-HAR-001：根治理区块覆盖 Trigger、Fast / Standard、内层工程循环、Skill graph、Objective / 正式 Plan、Plan Review、Change Review、Evidence、Reconcile、Human Gate、Waiting、Cancelled 和完成定义。
+- AC-HAR-001：根治理文件覆盖 Trigger、Fast / Standard、内层工程循环、Skill graph、Objective / 正式 Plan、Plan Review、Change Review、Evidence、Reconcile、Human Gate、Waiting、Cancelled 和完成定义。
 - AC-HAR-002：Progress 只包含规则、格式样例和 Objective 区域，不包含独立 Plans/Specs/Blockers/Evidence 章节。
 - AC-HAR-003：正式 Plan 使用单文件 Phase Checklist，不保存执行过程、Evidence 或额外状态。
 - AC-HAR-004：Skill frontmatter 只包含匹配目录名的 `name` 和 `description`。

@@ -113,3 +113,11 @@ Status: 已完成
 Plans:
 - [x] [PLAN-011：简化 Harness 安装与任务能力边界](docs/plans/PLAN-011.md)
 ---
+
+---
+ID: OBJ-012
+Objective: 使 autogo -i 将所选 Agent 的根治理文件作为 AutoGo 管理的完整文件直接替换
+Status: 已完成
+Plans:
+- [x] [PLAN-012：修正根治理文件覆盖安装语义](docs/plans/PLAN-012.md)
+---

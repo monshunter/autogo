@@ -111,45 +111,6 @@ func previousFromLegacyProjection(value legacyProjectionManifest, adapter agent.
 	return previous
 }
 
-func migrateLegacyProjectionClaudeBridge(root string, value legacyProjectionManifest, adapter agent.Adapter, dryRun bool, tx *transaction, report *Report) error {
-	if adapter.Name != "claude-code" {
-		return nil
-	}
-	entry, ok := value.ManagedBlocks["CLAUDE.md"]
-	if !ok || entry.Name != "CLAUDE-BRIDGE" {
-		return nil
-	}
-	path, err := safefs.Resolve(root, "CLAUDE.md")
-	if err != nil {
-		return err
-	}
-	data, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	updated, _, found, err := removeBlock(string(data), entry.Name)
-	if err != nil || !found {
-		return err
-	}
-	if !dryRun {
-		// The legacy manifest did not record whether it created CLAUDE.md or inserted a
-		// bridge into a project-owned empty file. Preserve the inode
-		// conservatively; the new per-agent manifest records provenance.
-		mode := fs.FileMode(0o644)
-		if info, err := os.Stat(path); err == nil {
-			mode = info.Mode().Perm()
-		}
-		if err := tx.write("CLAUDE.md", []byte(updated), mode); err != nil {
-			return err
-		}
-	}
-	report.RemovedObsolete = append(report.RemovedObsolete, "CLAUDE.md#CLAUDE-BRIDGE")
-	return nil
-}
-
 func removeLegacyProjectionManifestIfFullyMigrated(root string, value legacyProjectionManifest, catalog resources.Catalog, dryRun bool, tx *transaction, report *Report) error {
 	pending, err := legacyProjectionMigrationPending(root, value, catalog)
 	if err != nil {

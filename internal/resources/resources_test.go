@@ -42,9 +42,20 @@ func Seeds() []Seed {
 	return testCatalog.Seeds()
 }
 
+func mustRootContract(t *testing.T) string {
+	t.Helper()
+	for _, asset := range Files() {
+		if asset.Path == "{{INSTRUCTIONS_FILE}}" {
+			return asset.Content
+		}
+	}
+	t.Fatal("root contract is missing")
+	return ""
+}
+
 func TestCatalogShapeAndContent(t *testing.T) {
 	files := Files()
-	if got, want := len(files), 41; got != want {
+	if got, want := len(files), 42; got != want {
 		t.Fatalf("Files() count = %d, want %d", got, want)
 	}
 
@@ -265,16 +276,7 @@ func TestSkillRoutingLivesOnlyInRootContract(t *testing.T) {
 		"{{INSTRUCTIONS_FILE}}", "INSTRUCTIONS.md",
 	)
 
-	var rootContract string
-	for _, block := range Blocks() {
-		if block.Name == "ROOT-CONTRACT" {
-			rootContract = block.Content
-			break
-		}
-	}
-	if rootContract == "" {
-		t.Fatal("root contract is missing")
-	}
+	rootContract := mustRootContract(t)
 	for _, required := range []string{
 		"## 1. 项目概述与项目结构",
 		"由 Agent 在首次接入项目或本节尚未填充时",
@@ -326,16 +328,7 @@ func TestPublishedWorkflowBoundaries(t *testing.T) {
 		assets[asset.Path] = asset.Content
 	}
 
-	var rootContract string
-	for _, block := range Blocks() {
-		if block.Name == "ROOT-CONTRACT" {
-			rootContract = block.Content
-			break
-		}
-	}
-	if rootContract == "" {
-		t.Fatal("root contract is missing")
-	}
+	rootContract := mustRootContract(t)
 	for _, required := range []string{
 		"Fast = 明确 AND 局部 AND 可逆 AND 可验",
 		"Observe → Understand → Decide → Act → Verify → Reconcile → Close",
@@ -450,18 +443,12 @@ func TestRallyRecoveryContract(t *testing.T) {
 		}
 	}
 
-	for _, block := range Blocks() {
-		if block.Name != "ROOT-CONTRACT" {
-			continue
+	contract := mustRootContract(t)
+	for _, required := range []string{"Rally 只帮助 Agent 重新锚定目标", "不能掩盖 Human Gate"} {
+		if !strings.Contains(contract, required) {
+			t.Errorf("root contract does not contain Rally marker %q", required)
 		}
-		for _, required := range []string{"Rally 只帮助 Agent 重新锚定目标", "不能掩盖 Human Gate"} {
-			if !strings.Contains(block.Content, required) {
-				t.Errorf("root contract does not contain Rally marker %q", required)
-			}
-		}
-		return
 	}
-	t.Fatal("root contract is missing")
 }
 
 func TestLegacyManualSkillAliasesAreNotPublished(t *testing.T) {
@@ -570,12 +557,11 @@ func TestSkillNamesFollowAgentSkillsSpecification(t *testing.T) {
 
 func TestBlockCatalog(t *testing.T) {
 	blocks := Blocks()
-	if got, want := len(blocks), 3; got != want {
+	if got, want := len(blocks), 2; got != want {
 		t.Fatalf("Blocks() count = %d, want %d", got, want)
 	}
 
 	want := map[string]string{
-		"{{INSTRUCTIONS_FILE}}":      "ROOT-CONTRACT",
 		"docs/{{INSTRUCTIONS_FILE}}": "DOCS-CONTRACT",
 		"docs/README.md":             "DOCS-README",
 	}
