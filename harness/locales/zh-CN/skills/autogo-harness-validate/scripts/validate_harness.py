@@ -49,6 +49,9 @@ REQUIRED_DOC_WORKSPACES = {
 }
 ROOT_WORKFLOW_MARKERS = (
     "Fast = 明确 AND 局部 AND 可逆 AND 可验",
+    "不因操作类型、目标环境或运行状态变化自动进入 Standard",
+    "已在准入时确认的受控运行状态更新不是升级理由",
+    "实施最小改动或行为不变部署",
     "不创建 Objective、正式 Plan 或正式 Review",
     "## 5. Standard 主循环与 Skill 路由",
     "Observe → Understand → Decide → Act → Verify → Reconcile → Close",
@@ -134,6 +137,10 @@ SKILL_WORKFLOW_MARKERS = {
         "同一 `SCN-*`",
     ),
     "autogo-work-continue": (
+        "Fast 使用用户授权和轻量目标",
+        "Standard 才读取 Progress",
+        "Fast 不创建、恢复或要求 Objective、Plan、Review 和 Standard trace",
+        "新的独立 Fast 请求没有因历史 Objective、Plan 或部署记录升级 Standard",
         "唯一事实 owner",
         "最近一次 Plan Review",
         "存在下一 Plan 时立即继续",
@@ -161,7 +168,18 @@ SKILL_WORKFLOW_MARKERS = {
         "每个 Standard Commit 前",
     ),
     "autogo-investigate": ("独立只读调查", "没有则交付发现"),
-    "autogo-deploy": ("普通失败不自动回滚", "真实状态受损"),
+    "autogo-env-manage": (
+        "Fast 从用户授权和轻量目标读取环境操作",
+        "不因调用本 Skill 自动升级 Standard",
+        "Fast 不创建或要求 Objective、Plan、Review 或 Standard 环境制品",
+    ),
+    "autogo-deploy": (
+        "调用本 Skill 不自动进入 Standard",
+        "Fast 从用户授权和轻量目标读取部署任务",
+        "不改变产品定义行为",
+        "普通失败不自动回滚",
+        "真实状态受损",
+    ),
 }
 
 

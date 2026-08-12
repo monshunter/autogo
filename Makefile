@@ -124,6 +124,8 @@ acceptance: prepare-temp
 	cd "$(TEMP_DIR)" && if command -v python3 >/dev/null 2>&1; then codex_output="$$(python3 codex-project/.agents/skills/autogo-rally/scripts/rally.py --category engineering --prefix 'RALLY: ')"; claude_output="$$(python3 claude-project/.claude/skills/autogo-rally/scripts/rally.py --category calm --prefix 'RALLY: ')"; case "$$codex_output" in 'RALLY: '*) ;; *) exit 1 ;; esac; case "$$claude_output" in 'RALLY: '*) ;; *) exit 1 ;; esac; fi
 	cd "$(TEMP_DIR)" && test ! -e codex-project/.agents/VERSION && test ! -e claude-project/.claude/VERSION
 	cd "$(TEMP_DIR)" && grep -q 'Fast = 明确 AND 局部 AND 可逆 AND 可验' codex-project/AGENTS.md && grep -q 'Fast = 明确 AND 局部 AND 可逆 AND 可验' claude-project/CLAUDE.md
+	cd "$(TEMP_DIR)" && grep -q '不因操作类型、目标环境或运行状态变化自动进入 Standard' codex-project/AGENTS.md && grep -q '已在准入时确认的受控运行状态更新不是升级理由' claude-project/CLAUDE.md
+	cd "$(TEMP_DIR)" && grep -q '实施最小改动或行为不变部署' codex-project/AGENTS.md && grep -q '实施最小改动或行为不变部署' claude-project/CLAUDE.md
 	cd "$(TEMP_DIR)" && grep -q 'Observe → Understand → Decide → Act → Verify → Reconcile → Close' codex-project/AGENTS.md && grep -q 'Observe → Understand → Decide → Act → Verify → Reconcile → Close' claude-project/CLAUDE.md
 	cd "$(TEMP_DIR)" && grep -q 'autogo-plan-write<br/>至少一份正式 Plan' codex-project/AGENTS.md && grep -q 'autogo-deploy<br/>预检 / Human Gate / 部署后验证' claude-project/CLAUDE.md
 	cd "$(TEMP_DIR)" && grep -q 'autogo-session-review<br/>NO_EVOLUTION 或 EVO' codex-project/AGENTS.md && grep -q 'autogo-work-journal<br/>Commit 前恢复上下文' claude-project/CLAUDE.md
@@ -146,6 +148,9 @@ acceptance: prepare-temp
 	cd "$(TEMP_DIR)" && grep -q '路由：Fast | Standard' codex-project/.agents/skills/autogo-work-journal/SKILL.md && grep -q 'Fast 不创建或要求 Objective、Plan、Review、Session Review 或 delivery trace' claude-project/.claude/skills/autogo-work-journal/SKILL.md
 	cd "$(TEMP_DIR)" && ! grep -q 'Fast 默认不调用' codex-project/.agents/skills/autogo-work-journal/SKILL.md && ! grep -q 'Fast 默认不调用' claude-project/.claude/skills/autogo-work-journal/SKILL.md
 	cd "$(TEMP_DIR)" && grep -q '不因普通失败自动回滚' codex-project/.agents/skills/autogo-change-review/SKILL.md && grep -q '存在下一 Plan 时立即继续' claude-project/.claude/skills/autogo-work-continue/SKILL.md
+	cd "$(TEMP_DIR)" && grep -q 'Fast 使用用户授权和轻量目标' codex-project/.agents/skills/autogo-work-continue/SKILL.md && grep -q '新的独立 Fast 请求没有因历史 Objective、Plan 或部署记录升级 Standard' claude-project/.claude/skills/autogo-work-continue/SKILL.md
+	cd "$(TEMP_DIR)" && grep -q 'Fast 从用户授权和轻量目标读取环境操作' codex-project/.agents/skills/autogo-env-manage/SKILL.md && grep -q '不因调用本 Skill 自动升级 Standard' claude-project/.claude/skills/autogo-env-manage/SKILL.md
+	cd "$(TEMP_DIR)" && grep -q '调用本 Skill 不自动进入 Standard' codex-project/.agents/skills/autogo-deploy/SKILL.md && grep -q 'Fast 从用户授权和轻量目标读取部署任务' claude-project/.claude/skills/autogo-deploy/SKILL.md
 	cd "$(TEMP_DIR)" && grep -q '显式工具约束' codex-project/.agents/skills/autogo-e2e-run/SKILL.md && grep -q '不得静默替换' claude-project/.claude/skills/autogo-e2e-run/SKILL.md
 	cd "$(TEMP_DIR)" && grep -q '只有场景同时跨越 Web 与非浏览器 UI 时才组合' codex-project/.agents/skills/autogo-e2e-run/SKILL.md && grep -q '同一 `SCN-\*`' claude-project/.claude/skills/autogo-e2e-run/SKILL.md
 	cd "$(TEMP_DIR)" && grep -q '实际交互能力' codex-project/.agents/skills/autogo-change-review/SKILL.md && grep -q '显式工具约束' claude-project/.claude/skills/autogo-change-review/SKILL.md

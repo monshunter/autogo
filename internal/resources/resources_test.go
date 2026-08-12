@@ -342,6 +342,9 @@ func TestProgressTracksOnlyObjectivesAndPlans(t *testing.T) {
 	}
 	for _, required := range []string{
 		"Fast = 明确 AND 局部 AND 可逆 AND 可验",
+		"不因操作类型、目标环境或运行状态变化自动进入 Standard",
+		"已在准入时确认的受控运行状态更新不是升级理由",
+		"实施最小改动或行为不变部署",
 		"不创建 Objective、正式 Plan 或正式 Review",
 		"Fast 不创建 Objective",
 		"Observe → Understand → Decide → Act → Verify → Reconcile → Close",
@@ -376,6 +379,7 @@ func TestProgressTracksOnlyObjectivesAndPlans(t *testing.T) {
 	}
 	for _, forbidden := range []string{
 		"R0", "R1", "R2", "R3",
+		"不改变公共契约、持久数据语义、依赖、运行环境、安全权限或生产状态",
 		"需要正式 Plan 时",
 		"需要正式 Plan?",
 		"正式 Plan 存在时",
@@ -486,7 +490,7 @@ func TestProgressTracksOnlyObjectivesAndPlans(t *testing.T) {
 	assertAssetContains("skills/autogo-tdd/SKILL.md", "Red/Green", "Fast 只保留测试 Evidence")
 	assertAssetContains("skills/autogo-change-review/SKILL.md", "进入 Reconcile", "不因普通失败自动回滚", "standalone Review-only", "项目状态也完全只读", "SCN-*", "实际交互能力", "显式工具约束")
 	assertAssetContains("skills/autogo-e2e-run/SKILL.md", "前端功能验收", "显式工具约束", "不得静默替换", "浏览器控制", "桌面 UI 控制", "同一 `SCN-*`")
-	assertAssetContains("skills/autogo-work-continue/SKILL.md", "最近一次 Plan Review", "存在下一 Plan 时立即继续")
+	assertAssetContains("skills/autogo-work-continue/SKILL.md", "Fast 使用用户授权和轻量目标", "Standard 才读取 Progress", "Fast 不创建、恢复或要求 Objective、Plan、Review 和 Standard trace", "新的独立 Fast 请求没有因历史 Objective、Plan 或部署记录升级 Standard", "最近一次 Plan Review", "存在下一 Plan 时立即继续")
 	assertAssetContains("skills/autogo-session-review/SKILL.md", "NO_EVOLUTION | OBSERVATION | CANDIDATE | PROPOSAL", "每个 Standard Commit 前")
 	assertAssetContains("skills/autogo-work-journal/SKILL.md", "记录类型为 `delivery`、`handoff` 或 `cancel`", "路由：Fast | Standard", "Fast 不创建或要求 Objective、Plan、Review、Session Review 或 delivery trace", "Session Review：NO_EVOLUTION", "不回填 Commit hash")
 	if strings.Contains(assets["skills/autogo-work-journal/SKILL.md"], "Fast 默认不调用") {
@@ -494,7 +498,8 @@ func TestProgressTracksOnlyObjectivesAndPlans(t *testing.T) {
 	}
 	assertAssetContains("skills/autogo-change-close/SKILL.md", "Waiting", "Cancelled", "下一未完成 Plan", "原子 Commit", "Fast 直接按根合同对账", "validate_delivery_trace.py", "--mode strict")
 	assertAssetContains("skills/autogo-change-close/scripts/validate_delivery_trace.py", "DECISION_MATRIX_MISSING", "UPDATE_DIFF_MISMATCH", "ACTIVE_OWNER_DUPLICATE", "SUPERSEDED_TARGET_INVALID", "SCENARIO_LINK_MISSING", "JOURNAL_DELIVERY_MISSING", "SESSION_REVIEW_MISSING")
-	assertAssetContains("skills/autogo-deploy/SKILL.md", "普通失败不自动回滚", "真实状态受损")
+	assertAssetContains("skills/autogo-env-manage/SKILL.md", "Fast 从用户授权和轻量目标读取环境操作", "不因调用本 Skill 自动升级 Standard", "Fast 不创建或要求 Objective、Plan、Review 或 Standard 环境制品")
+	assertAssetContains("skills/autogo-deploy/SKILL.md", "调用本 Skill 不自动进入 Standard", "Fast 从用户授权和轻量目标读取部署任务", "不改变产品定义行为", "普通失败不自动回滚", "真实状态受损")
 
 	closeSteps := strings.SplitN(assets["skills/autogo-change-close/SKILL.md"], "## 执行步骤", 2)
 	if len(closeSteps) != 2 {

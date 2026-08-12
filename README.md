@@ -282,6 +282,8 @@ WORKGRAPH.yaml
 | Fast | 明确、局部、可逆、可验全部成立；不创建 Objective、Plan、Review、Session Review 或 delivery trace，Commit 前写 Journal |
 | Standard | Fast 任一条件为否或未知；使用语义分支、Objective、正式 Plan、Plan Review、Change Review、Session Review、Journal、delivery trace、Evidence、Reconcile 和必要 Human Gate |
 
+部署、重部署、滚动更新、重启或通过已有入口应用已批准镜像和配置，只要不改变产品定义行为，且目标、作用域、恢复和验证满足 Fast 四项，就一律走 Fast。环境名称和受控运行状态变化不自动触发 Standard；产品契约、持久数据语义、跨边界拓扑、外部依赖、Secret、权限、破坏性或不可逆变化仍按各自风险判断。
+
 Progress 只记录最上层的 Objective 区块与内嵌 Plans Checklist，不使用表格或独立 Plans 章节，也不复制正式 Plan 的 Phase 和 Item。Agent 在新目标出现、Plan 开始、Plan 完成以及 Plans 新增/拆分/调整时更新它；Objective 始终按 Checklist 汇总。
 
 Standard Intake 后立即创建至少一份正式 Plan。每份 Plan 只是一份按 Phase 组织的 Markdown Checklist：Phase 是边界清楚的小目标，Item 是可一次领取和完成的原子任务。Plan 与 Checklist 不拆分，Item 不展开实现过程，Plan 不保存执行过程、验证记录或额外状态。新建或实质调整的 Plan 必须在第一条 Item 前通过 Plan Review，并对 Spec/Design 分别记录 `CREATE | UPDATE | REFERENCE | NOT_NEEDED` 决策矩阵；Plan 只拥有本次决策与变更，长期制品由稳定 `Boundary ID` 标识。真实浏览器、跨组件 smoke、from-zero/restart 或部署后 E2E 的 Item 在运行前链接稳定 `SCN-*`。

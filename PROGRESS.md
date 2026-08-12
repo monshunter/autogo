@@ -97,3 +97,11 @@ Status: 已完成
 Plans:
 - [x] [PLAN-009：实现 Spec 与 Design 生命周期 Harness](docs/plans/PLAN-009.md)
 ---
+
+---
+ID: OBJ-010
+Objective: 让不改变产品行为且风险受控的部署按 Fast 执行，并保持独立高风险边界不变
+Status: 已完成
+Plans:
+- [x] [PLAN-010：修正行为不变部署的 Fast 路由](docs/plans/PLAN-010.md)
+---
