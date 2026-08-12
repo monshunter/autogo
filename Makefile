@@ -146,6 +146,10 @@ acceptance: prepare-temp
 	cd "$(TEMP_DIR)" && grep -q '路由：Fast | Standard' codex-project/.agents/skills/autogo-work-journal/SKILL.md && grep -q 'Fast 不创建或要求 Objective、Plan、Review、Session Review 或 delivery trace' claude-project/.claude/skills/autogo-work-journal/SKILL.md
 	cd "$(TEMP_DIR)" && ! grep -q 'Fast 默认不调用' codex-project/.agents/skills/autogo-work-journal/SKILL.md && ! grep -q 'Fast 默认不调用' claude-project/.claude/skills/autogo-work-journal/SKILL.md
 	cd "$(TEMP_DIR)" && grep -q '不因普通失败自动回滚' codex-project/.agents/skills/autogo-change-review/SKILL.md && grep -q '存在下一 Plan 时立即继续' claude-project/.claude/skills/autogo-work-continue/SKILL.md
+	cd "$(TEMP_DIR)" && grep -q '显式工具约束' codex-project/.agents/skills/autogo-e2e-run/SKILL.md && grep -q '不得静默替换' claude-project/.claude/skills/autogo-e2e-run/SKILL.md
+	cd "$(TEMP_DIR)" && grep -q '只有场景同时跨越 Web 与非浏览器 UI 时才组合' codex-project/.agents/skills/autogo-e2e-run/SKILL.md && grep -q '同一 `SCN-\*`' claude-project/.claude/skills/autogo-e2e-run/SKILL.md
+	cd "$(TEMP_DIR)" && grep -q '实际交互能力' codex-project/.agents/skills/autogo-change-review/SKILL.md && grep -q '显式工具约束' claude-project/.claude/skills/autogo-change-review/SKILL.md
+	cd "$(TEMP_DIR)" && grep -q '^## 交互能力$$' codex-project/.autogo/templates/documents/scenario.md && grep -q '显式工具约束：' claude-project/.autogo/templates/documents/scenario.md
 	cd "$(TEMP_DIR)" && if command -v python3 >/dev/null 2>&1; then python3 codex-project/.agents/skills/autogo-change-close/scripts/validate_delivery_trace.py --help >/dev/null && python3 claude-project/.claude/skills/autogo-change-close/scripts/validate_delivery_trace.py --help >/dev/null; fi
 	cd "$(TEMP_DIR)" && for dir in codex-project/.agents/skills/*; do name="$${dir##*/}"; case "$$name" in autogo-*) ;; *) exit 1 ;; esac; grep -q "^name: $$name$$" "$$dir/SKILL.md"; done
 	cd "$(TEMP_DIR)" && for dir in claude-project/.claude/skills/*; do name="$${dir##*/}"; case "$$name" in autogo-*) ;; *) exit 1 ;; esac; grep -q "^name: $$name$$" "$$dir/SKILL.md"; done

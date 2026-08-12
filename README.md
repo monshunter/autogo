@@ -286,6 +286,8 @@ Progress 只记录最上层的 Objective 区块与内嵌 Plans Checklist，不�
 
 Standard Intake 后立即创建至少一份正式 Plan。每份 Plan 只是一份按 Phase 组织的 Markdown Checklist：Phase 是边界清楚的小目标，Item 是可一次领取和完成的原子任务。Plan 与 Checklist 不拆分，Item 不展开实现过程，Plan 不保存执行过程、验证记录或额外状态。新建或实质调整的 Plan 必须在第一条 Item 前通过 Plan Review，并记录 `CREATE | REUSE | NOT_NEEDED` Contract decision。真实浏览器、跨组件 smoke、from-zero/restart 或部署后 E2E 的 Item 在运行前链接稳定 `SCN-*`。
 
+前端功能、页面交互、视觉、响应式、浏览器兼容或真实用户旅程需要用户界面 Evidence 时，`autogo-e2e-run` 会自主解析当前 Agent 的交互能力：纯 Web 使用专用浏览器控制，依赖现有登录标签页或 profile 时使用外部浏览器控制，桌面或跨应用步骤才增加桌面 UI 控制。用户显式指定 Chrome、Browser、Computer Use 或等价能力时不可静默替换；能力、授权、认证或环境不足时返回 `BLOCKED`，不会用单元测试或静态截图冒充真实 E2E。
+
 Standard 不使用风险分数或等级。Agent 直接从目标未知、跨组件或契约、数据语义、并发容量、外部依赖、Secret 权限、生产破坏性或普通局部风险等实际信号，选择调查、兼容迁移、故障恢复、安全审查、Human Gate 或定向测试。
 
 ## 7. Harness Skills

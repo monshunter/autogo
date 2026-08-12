@@ -104,6 +104,16 @@ SKILL_WORKFLOW_MARKERS = {
         "standalone Review-only",
         "项目状态也完全只读",
         "SCN-*",
+        "实际交互能力",
+        "显式工具约束",
+    ),
+    "autogo-e2e-run": (
+        "前端功能验收",
+        "显式工具约束",
+        "不得静默替换",
+        "浏览器控制",
+        "桌面 UI 控制",
+        "同一 `SCN-*`",
     ),
     "autogo-work-continue": (
         "唯一事实 owner",
@@ -253,7 +263,7 @@ def validate(root: Path) -> list[Issue]:
         f"{AUTOGO_DIR}/templates/documents/operation.md": ("## 执行前检查", "## 恢复方案", "## 证据记录"),
         f"{AUTOGO_DIR}/templates/documents/plan.md": ("## 目标与范围", "## Phase 1：", "- [ ] 1.1 ", "## Phase 3："),
         f"{AUTOGO_DIR}/templates/documents/review.md": ("## 审查范围", "## 结论", "## Contract decision", "`CREATE`", "## 必需的后续行动"),
-        f"{AUTOGO_DIR}/templates/documents/scenario.md": ("# SCN-001：", "关联验收：", "## 前置状态", "## 操作步骤", "## 预期结果", "## 自动化入口", "UI：", "API/CLI：", "后台状态："),
+        f"{AUTOGO_DIR}/templates/documents/scenario.md": ("# SCN-001：", "关联验收：", "## 前置状态", "## 交互能力", "显式工具约束：", "## 操作步骤", "## 预期结果", "## 自动化入口", "UI：", "API/CLI：", "后台状态："),
         f"{AUTOGO_DIR}/templates/documents/spec.md": ("父 Plan：", "## 验收标准", "AC-001"),
         f"{AUTOGO_DIR}/templates/project/project-context.md": ("### 1. 项目使命与当前阶段", "### 7. 项目特有完成标准"),
     }

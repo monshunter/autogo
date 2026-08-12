@@ -73,3 +73,11 @@ Status: 已完成
 Plans:
 - [x] [PLAN-006：统一 Fast 与 Standard 的 Journal 合同](docs/plans/PLAN-006.md)
 ---
+
+---
+ID: OBJ-007
+Objective: 让 Harness 在前端验收时自主识别真实 UI E2E 需求并按场景选择浏览器或桌面交互能力完成闭环
+Status: 已完成
+Plans:
+- [x] [PLAN-007：建立真实 UI E2E 能力路由与验收闭环](docs/plans/PLAN-007.md)
+---

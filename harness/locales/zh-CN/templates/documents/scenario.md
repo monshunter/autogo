@@ -19,6 +19,12 @@
 - 项目已有 `PROGRESS.md` 和父 Plan。
 - `docs/specs/` 工作区已初始化。
 
+## 交互能力
+
+- 目标界面：不适用；本场景只验证 Agent 创建项目文档，不要求浏览器或桌面 UI。
+- 显式工具约束：无。
+- 必需能力：项目文件与命令入口。若场景包含真实 UI，本节必须改为实际 URL 或应用、登录上下文、浏览器控制或桌面 UI 控制需求，并保留用户显式指定的工具。
+
 ## 操作步骤
 
 1. 用户向 Agent 描述上传失败的目标和约束。
@@ -39,7 +45,7 @@
 
 ## 证据
 
-最新 Evidence 只引用对应 Operation 或 Review：保存 Agent 创建的 Spec 路径、父 Plan diff 和索引 diff；若 Objective 状态或内嵌 Plans Checklist 变化，同时保存 Progress diff。若执行了运行时验收，再引用请求、响应或浏览器截图，不复制原始日志。
+最新 Evidence 只引用对应 Operation 或 Review：保存 Agent 创建的 Spec 路径、父 Plan diff 和索引 diff；若 Objective 状态或内嵌 Plans Checklist 变化，同时保存 Progress diff。若执行了真实 UI 验收，再记录实际交互能力、选择原因、revision、URL/应用、viewport、截图、console/page/network 异常、API/后台状态与清理结果，不复制原始日志。
 
 ## 清理
 

@@ -442,7 +442,7 @@ func TestProgressTracksOnlyObjectivesAndPlans(t *testing.T) {
 		"父 Plan：", "AC-001", "## 验收证据",
 	)
 	assertAssetContains("templates/documents/review.md", "## Contract decision", "`CREATE`")
-	assertAssetContains("templates/documents/scenario.md", "# SCN-001：", "关联验收：", "## 自动化入口", "后台状态：")
+	assertAssetContains("templates/documents/scenario.md", "# SCN-001：", "关联验收：", "## 交互能力", "显式工具约束：", "## 自动化入口", "后台状态：")
 	assertAssetContains("templates/documents/journal.md", "记录类型：delivery", "路由：Standard", "Fast 使用相同公共章节", "Session Review：NO_EVOLUTION", "## 预期 Commit subject")
 	assertAssetContains(
 		"skills/autogo-harness-validate/scripts/validate_harness.py",
@@ -477,7 +477,8 @@ func TestProgressTracksOnlyObjectivesAndPlans(t *testing.T) {
 	assertAssetContains("skills/autogo-plan-review/SKILL.md", "才允许执行第一条 Item", "实质调整后必须重新审查", "CREATE | REUSE | NOT_NEEDED", "Spec owner")
 	assertAssetContains("skills/autogo-change-implement/SKILL.md", "Fast 未创建 Objective、Plan、Review 或 Session Review", "Standard 的 Progress 与正式制品事实一致", "Fast 与 Standard 的 Journal")
 	assertAssetContains("skills/autogo-tdd/SKILL.md", "Red/Green", "Fast 只保留测试 Evidence")
-	assertAssetContains("skills/autogo-change-review/SKILL.md", "进入 Reconcile", "不因普通失败自动回滚", "standalone Review-only", "项目状态也完全只读", "SCN-*")
+	assertAssetContains("skills/autogo-change-review/SKILL.md", "进入 Reconcile", "不因普通失败自动回滚", "standalone Review-only", "项目状态也完全只读", "SCN-*", "实际交互能力", "显式工具约束")
+	assertAssetContains("skills/autogo-e2e-run/SKILL.md", "前端功能验收", "显式工具约束", "不得静默替换", "浏览器控制", "桌面 UI 控制", "同一 `SCN-*`")
 	assertAssetContains("skills/autogo-work-continue/SKILL.md", "最近一次 Plan Review", "存在下一 Plan 时立即继续")
 	assertAssetContains("skills/autogo-session-review/SKILL.md", "NO_EVOLUTION | OBSERVATION | CANDIDATE | PROPOSAL", "每个 Standard Commit 前")
 	assertAssetContains("skills/autogo-work-journal/SKILL.md", "记录类型为 `delivery`、`handoff` 或 `cancel`", "路由：Fast | Standard", "Fast 不创建或要求 Objective、Plan、Review、Session Review 或 delivery trace", "Session Review：NO_EVOLUTION", "不回填 Commit hash")
