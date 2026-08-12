@@ -81,3 +81,11 @@ Status: 已完成
 Plans:
 - [x] [PLAN-007：建立真实 UI E2E 能力路由与验收闭环](docs/plans/PLAN-007.md)
 ---
+
+---
+ID: OBJ-008
+Objective: 规格化 Spec 与 Design 长期 owner 的创建、更新、引用、迁移和关闭决策循环
+Status: 已完成
+Plans:
+- [x] [PLAN-008：定义 Spec 与 Design 生命周期 workflow](docs/plans/PLAN-008.md)
+---
