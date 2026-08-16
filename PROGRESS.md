@@ -137,3 +137,11 @@ Status: 已完成
 Plans:
 - [x] [PLAN-014：让裸 autogo 默认安装并保留 -i 兼容别名](docs/plans/PLAN-014.md)
 ---
+
+---
+ID: OBJ-015
+Objective: 彻底移除 -i/--install 旗标，裸 autogo 为唯一命令形式
+Status: 已完成
+Plans:
+- [x] [PLAN-015：彻底移除 -i/--install 旗标](docs/plans/PLAN-015.md)
+---

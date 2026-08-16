@@ -15,7 +15,6 @@ const usage = `Usage:
 
 Action:
   (default)                  Install or update the Harness
-  -i, --install              Explicit install alias (bare invocation is equivalent)
 
 Options:
   -a, --agent NAME           Agent host: codex or claude-code (default: codex)
@@ -29,7 +28,6 @@ Options:
 `
 
 type options struct {
-	install         bool
 	agent           string
 	lang            string
 	resourceRoot    string
@@ -83,11 +81,6 @@ func parse(arguments []string) (options, error) {
 		case argument == "--":
 			positionals = append(positionals, arguments[index+1:]...)
 			index = len(arguments)
-		case argument == "-i" || argument == "--install":
-			if result.install {
-				return options{}, fmt.Errorf("--install was provided more than once")
-			}
-			result.install = true
 		case argument == "-a" || argument == "--agent":
 			index++
 			if index >= len(arguments) {
@@ -140,7 +133,7 @@ func parse(arguments []string) (options, error) {
 		if result.help && result.version {
 			return options{}, fmt.Errorf("--help and --version cannot be combined")
 		}
-		if result.install || len(positionals) > 0 || result.targetSet || result.dryRun || result.noMigrateLegacy || result.agent != agent.Default || result.lang != "zh-CN" || result.resourceRoot != "" {
+		if len(positionals) > 0 || result.targetSet || result.dryRun || result.noMigrateLegacy || result.agent != agent.Default || result.lang != "zh-CN" || result.resourceRoot != "" {
 			return options{}, fmt.Errorf("--help and --version must be used alone")
 		}
 		return result, nil

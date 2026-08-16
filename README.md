@@ -64,7 +64,7 @@ AutoGo 不支持 Windows，也不提供 PowerShell 安装脚本。
 autogo
 ```
 
-安装或更新 Harness 是 `autogo` 唯一动作，裸调用即执行，不需要动作参数；`-i` 与 `--install` 仍被接受为等价兼容别名。目标目录可以省略，省略时使用当前工作目录：
+安装或更新 Harness 是 `autogo` 唯一动作，裸调用即执行，不需要动作参数。目标目录可以省略，省略时使用当前工作目录：
 
 ```bash
 autogo /path/to/project

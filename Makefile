@@ -84,11 +84,13 @@ acceptance: prepare-temp
 	cd "$(TEMP_DIR)" && test ! -e autogo-home/harness/stale-resource
 	cd "$(TEMP_DIR)" && test ! -e autogo-home/bin && test ! -e autogo-home/packs
 	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo --version
+	cd "$(TEMP_DIR)" && ! env $(ACCEPTANCE_PATH) autogo -i
+	cd "$(TEMP_DIR)" && ! env $(ACCEPTANCE_PATH) autogo --install
 	mkdir -p "$(TEMP_DIR)/codex-project" "$(TEMP_DIR)/claude-project"
 	printf '%s\n' 'preexisting Codex root instructions' > "$(TEMP_DIR)/codex-project/AGENTS.md"
 	printf '%s\n' 'preexisting Claude root instructions' > "$(TEMP_DIR)/claude-project/CLAUDE.md"
 	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo --lang zh-CN --target codex-project
-	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i --agent claude-code claude-project
+	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo --agent claude-code claude-project
 	cd "$(TEMP_DIR)" && test -f codex-project/AGENTS.md && test -f codex-project/docs/AGENTS.md
 	cd "$(TEMP_DIR)" && test -f claude-project/CLAUDE.md && test -f claude-project/docs/CLAUDE.md
 	cd "$(TEMP_DIR)" && test -f codex-project/PROGRESS.md && test -f claude-project/PROGRESS.md
@@ -122,7 +124,7 @@ acceptance: prepare-temp
 	cd "$(TEMP_DIR)" && ! grep -q 'project-owned-root\|AGENT-HARNESS:BEGIN ROOT-CONTRACT' codex-project/AGENTS.md
 	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo coexist-project
 	cd "$(TEMP_DIR)" && printf '%s\n' 'shared state' >> coexist-project/PROGRESS.md
-	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i --agent claude-code coexist-project
+	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo --agent claude-code coexist-project
 	cd "$(TEMP_DIR)" && test -f coexist-project/.autogo/manifests/codex.json && test -f coexist-project/.autogo/manifests/claude-code.json
 	cd "$(TEMP_DIR)" && grep -qx 'shared state' coexist-project/PROGRESS.md
 	cd "$(TEMP_DIR)" && test "$$(grep -c 'AGENT-HARNESS:BEGIN DOCS-README' coexist-project/docs/README.md)" = 1
@@ -137,7 +139,7 @@ acceptance: prepare-temp
 	cd "$(TEMP_DIR)" && grep -q '"locale": "en-US"' en-project/.autogo/manifests/codex.json
 	cd "$(TEMP_DIR)" && grep -q 'Fast = Clear AND Local AND Reversible AND Verifiable' en-project/AGENTS.md
 	cd "$(TEMP_DIR)" && env PATH="$(ACCEPTANCE_BIN):$$PATH" autogo --resource-root "$(PACK_SOURCE)" --dry-run dry-run-project
-	cd "$(TEMP_DIR)" && ! env $(ACCEPTANCE_PATH) autogo -i --agent cursor invalid-project
+	cd "$(TEMP_DIR)" && ! env $(ACCEPTANCE_PATH) autogo --agent cursor invalid-project
 
 clean-build:
 	rm -rf "$(BUILD_DIR)" "$(DIST_DIR)"

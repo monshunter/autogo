@@ -130,7 +130,7 @@ AutoGo installed successfully
 
 ### 5.1 命令形式
 
-CLI 只有安装或更新动作，不使用子命令。安装/更新是唯一动作，裸调用 `autogo` 即执行，不需要动作参数；`-i`/`--install` 仍被接受为等价兼容别名：
+CLI 只有安装或更新动作，不使用子命令。安装/更新是唯一动作，裸调用 `autogo` 即执行，不需要动作参数：
 
 ```text
 autogo [options] [target]
@@ -148,7 +148,6 @@ autogo [options] [target]
 
 | 选项 | 合同 |
 |---|---|
-| `-i`, `--install` | 可选兼容别名，等价于裸调用；同一次调用只能出现一次 |
 | `-a`, `--agent NAME` | `codex` 或 `claude-code`，默认 `codex` |
 | `--lang LANG` | 支持 `zh-CN` 与 `en-US`；`zh`、`zh_CN` 规范化为 `zh-CN`，`en`、`en_US` 规范化为 `en-US` |
 | `--resource-root DIR` | 显式指定 Harness pack 根，用于开发和调试 |
