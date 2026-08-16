@@ -27,7 +27,7 @@ By default, a local update needs no additional confirmation. If the operation wi
 
 ## Execution
 
-Run `autogo -i` for the target version. Do not manually delete `.autogo/` or the Agent-native Skill directories, and do not use `git reset` to clean up project changes.
+Run `autogo` for the target version. Do not manually delete `.autogo/` or the Agent-native Skill directories, and do not use `git reset` to clean up project changes.
 
 ## Health Checks and Observations
 

@@ -10,7 +10,7 @@ v0.3.0 的主要变化：
 - `make install` 把二进制安装到 Go 的 binary 路径，并将完整资源包整体替换到 `~/.autogo/harness/`；
 - `--lang` 是全局 Harness 语言参数，默认 `zh-CN`，同时发行 `zh-CN` 与 `en-US`；
 - Harness 不维护版本号或资源正文 checksum；安装 Manifest 只记录 AutoGo 版本、资源包、语言和管理路径；
-- `autogo -i` 对 AutoGo 管理文件执行覆盖安装，并在同一事务内验证结果；安装后的 Skills 不自检 Harness；
+- `autogo` 对 AutoGo 管理文件执行覆盖安装，并在同一事务内验证结果；安装后的 Skills 不自检 Harness；
 - 默认适配 Codex，也可以通过参数选择 Claude Code；
 - 同一项目可以同时安装两种 Agent 适配，二者分别管理；
 - 只支持 macOS 和 Linux。
@@ -61,19 +61,19 @@ AutoGo 不支持 Windows，也不提供 PowerShell 安装脚本。
 在目标项目根目录运行下面的命令即可安装 Codex 适配：
 
 ```bash
-autogo -i
+autogo
 ```
 
-`-i` 与 `--install` 等价。目标目录可以省略，省略时使用当前工作目录：
+安装或更新 Harness 是 `autogo` 唯一动作，裸调用即执行，不需要动作参数；`-i` 与 `--install` 仍被接受为等价兼容别名。目标目录可以省略，省略时使用当前工作目录：
 
 ```bash
-autogo --install /path/to/project
+autogo /path/to/project
 ```
 
 默认 Agent 是 `codex`。安装 Claude Code 适配时显式指定：
 
 ```bash
-autogo -i -a claude-code /path/to/project
+autogo -a claude-code /path/to/project
 ```
 
 `-a` 与 `--agent` 等价，目前只接受：
@@ -86,13 +86,13 @@ claude-code
 目标目录也可以通过 `-t` 或 `--target` 指定，不能与位置参数同时使用：
 
 ```bash
-autogo -i --agent claude-code --target /path/to/project
+autogo --agent claude-code --target /path/to/project
 ```
 
 Harness 语言通过全局 `--lang` 指定：
 
 ```bash
-autogo --lang zh-CN -i /path/to/project
+autogo --lang zh-CN /path/to/project
 ```
 
 `zh` 会规范化为 `zh-CN`，`en` 与 `en_US` 会规范化为 `en-US`。`zh-CN` 是默认语言；`en-US` 发行完整的英文 Harness。两种语言都是完整的对等发行物，不会回退到另一种语言或半翻译内容。同一项目内的 Codex 与 Claude Code 必须使用相同语言。
@@ -100,7 +100,7 @@ autogo --lang zh-CN -i /path/to/project
 开发或调试未安装的资源包时，可以显式覆盖资源根：
 
 ```bash
-autogo --resource-root ./harness --lang zh-CN -i --dry-run /path/to/project
+autogo --resource-root ./harness --lang zh-CN --dry-run /path/to/project
 ```
 
 默认运行时从 `AUTOGO_HOME/harness`（`AUTOGO_HOME` 未设置时为 `~/.autogo`）加载。资源根缺失、Manifest 无效、资源未登记、文件类型不安全或语言不可用时，会在写入目标项目前失败，不使用编译期资源兜底。
@@ -110,18 +110,18 @@ autogo --resource-root ./harness --lang zh-CN -i --dry-run /path/to/project
 安装和更新支持只预览不写入：
 
 ```bash
-autogo -i --dry-run
+autogo --dry-run
 ```
 
 还可以关闭已知旧布局迁移：
 
 ```bash
-autogo -i --no-migrate-legacy
+autogo --no-migrate-legacy
 ```
 
 - `--no-migrate-legacy`：跳过可安全识别的旧 Harness 控制面迁移。
 
-未指定 `--install`、参数错误或未知 Agent 时，命令会以非零状态退出。
+参数错误或未知 Agent 时，命令会以非零状态退出。
 
 查看帮助或版本不需要指定动作：
 
@@ -138,7 +138,7 @@ AutoGo 维护一套通用 Harness 资源。Agent 参数只决定目标路径、�
 
 ### 3.1 Codex
 
-Codex 是默认 Agent。`autogo -i` 始终安装完整 Harness，结果为：
+Codex 是默认 Agent。`autogo` 始终安装完整 Harness，结果为：
 
 ```text
 project/
@@ -204,15 +204,15 @@ project/
 
 两种适配都直接安装 catalog 中的全部材料，包括 24 个完整 Skill、完整参考样例，以及 10 个标准 docs 工作域的 README/INDEX。Codex 的 `.agents/` 与 Claude Code 的 `.claude/` 都只包含 `skills/`；参考样例、说明和安装清单统一进入项目 `.autogo/`。三个 Python 脚本分别安装在其 owner Skill 的 `scripts/` 中，不生成共享 `internal/` 目录。不存在“简洁版/完整版”安装模式，也不会随着项目推进再切换 Harness 版本。所有 Skill 的目录名和 frontmatter `name` 都使用 `autogo-` 前缀，例如 `autogo-change-intake`，避免与项目或其他发行方的同名 Skill 冲突。[Agent Skills 规范](https://agentskills.io/specification)只使用 `name` 和 `description` 发现与触发 Skill，因此所有“何时使用 / 不使用”的信息都位于 `description`，正文只在命中后加载并负责执行合同；AutoGo Skill 也不携带自定义 `metadata`。Claude Code 的 Skill 不再是指向 `.agents/skills/` 的包装文件，也不额外安装 `continue` 或 `evo` 别名 Skill。
 
-`PROGRESS.md` 与 docs 工作区的 `README.md` / `INDEX.md` 都是 create-if-missing 项目文件：缺失时由 `autogo -i` 创建，已有内容及权限在重复安装下始终保留。`PROGRESS.md` 由主 Agent 维护，Codex 与 Claude Code 共用项目根的同一份文件。
+`PROGRESS.md` 与 docs 工作区的 `README.md` / `INDEX.md` 都是 create-if-missing 项目文件：缺失时由 `autogo` 创建，已有内容及权限在重复安装下始终保留。`PROGRESS.md` 由主 Agent 维护，Codex 与 Claude Code 共用项目根的同一份文件。
 
 ### 3.3 同项目共存
 
 可以在同一项目依次执行：
 
 ```bash
-autogo -i -a codex
-autogo -i -a claude-code
+autogo -a codex
+autogo -a claude-code
 ```
 
 AutoGo 分别保存：
@@ -274,7 +274,7 @@ WORKGRAPH.yaml
 具体 Spec、Plan、Bug、Review 等任务制品
 ```
 
-`PROGRESS.md` 在 `autogo -i` 时事务性 create-if-missing 创建，初始包含置于文档开头的使用规则、一个明确标注的格式样例和空的真实 Objectives 区域。主 Agent 在 Standard 目标出现时追加一个 Objective 区块及其内嵌 Plans Checklist；三种状态只用于 Objective，Plan 使用 `[ ]` / `[x]` 表达未完成或已完成。Fast 不写 Progress。Spec、Design、E2E、Deploy 等具体制品仍由实际风险信号和对应 Skill 决定。安装器不安装 `WORKGRAPH.yaml` 模板。
+`PROGRESS.md` 在 `autogo` 时事务性 create-if-missing 创建，初始包含置于文档开头的使用规则、一个明确标注的格式样例和空的真实 Objectives 区域。主 Agent 在 Standard 目标出现时追加一个 Objective 区块及其内嵌 Plans Checklist；三种状态只用于 Objective，Plan 使用 `[ ]` / `[x]` 表达未完成或已完成。Fast 不写 Progress。Spec、Design、E2E、Deploy 等具体制品仍由实际风险信号和对应 Skill 决定。安装器不安装 `WORKGRAPH.yaml` 模板。
 
 ## 6. Fast / Standard 形式化
 

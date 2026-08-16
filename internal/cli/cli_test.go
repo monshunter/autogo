@@ -8,6 +8,17 @@ import (
 	"testing"
 )
 
+func TestParseBareInvocationDefaultsToInstall(t *testing.T) {
+	t.Parallel()
+	parsed, err := parse([]string{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parsed.install || parsed.agent != "codex" || parsed.lang != "zh-CN" || parsed.target != "." {
+		t.Fatalf("unexpected bare invocation defaults: %#v", parsed)
+	}
+}
+
 func TestParseDefaultsAndFlexibleTargetPosition(t *testing.T) {
 	t.Parallel()
 	parsed, err := parse([]string{"-i", "project", "--dry-run"})
@@ -44,7 +55,6 @@ func TestParseClaudeInstall(t *testing.T) {
 func TestParseRejectsInvalidCombinations(t *testing.T) {
 	t.Parallel()
 	tests := [][]string{
-		{},
 		{"-i", "-i"},
 		{"-i", "--force"},
 		{"-i", "--agent", "cursor"},
@@ -70,7 +80,7 @@ func TestRunVersion(t *testing.T) {
 	}
 }
 
-func TestRunHelpShowsSingleInstallAction(t *testing.T) {
+func TestRunHelpShowsDefaultInstallAction(t *testing.T) {
 	t.Parallel()
 	var stdout bytes.Buffer
 	var stderr bytes.Buffer
@@ -78,7 +88,7 @@ func TestRunHelpShowsSingleInstallAction(t *testing.T) {
 		t.Fatalf("exit=%d stderr=%s", code, stderr.String())
 	}
 	for _, want := range []string{
-		"Usage:\n  autogo -i|--install [options] [target]",
+		"Usage:\n  autogo [options] [target]",
 		"-a, --agent NAME",
 		"--lang LANG",
 		"--resource-root DIR",
@@ -103,7 +113,7 @@ func TestRunLoadsExternalChineseAndEnglishPacks(t *testing.T) {
 
 	var stdout bytes.Buffer
 	var stderr bytes.Buffer
-	arguments := []string{"-i", "--dry-run", "--lang", "zh", "--resource-root", resourceRoot, target}
+	arguments := []string{"--dry-run", "--lang", "zh", "--resource-root", resourceRoot, target}
 	if code := Run(arguments, &stdout, &stderr); code != 0 {
 		t.Fatalf("exit=%d stderr=%s", code, stderr.String())
 	}

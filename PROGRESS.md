@@ -129,3 +129,11 @@ Status: 已完成
 Plans:
 - [x] [PLAN-013：发行英文 Harness locale](docs/plans/PLAN-013.md)
 ---
+
+---
+ID: OBJ-014
+Objective: 让裸 autogo 默认安装并保留 -i 兼容别名，降低用户心智负担
+Status: 已完成
+Plans:
+- [x] [PLAN-014：让裸 autogo 默认安装并保留 -i 兼容别名](docs/plans/PLAN-014.md)
+---

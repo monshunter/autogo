@@ -1,6 +1,6 @@
 # Project Progress
 
-> The single top-level progress view for the whole project root. `autogo -i` creates it only when the file is missing; afterward it is maintained by the main Agent, and reinstalls do not overwrite it.
+> The single top-level progress view for the whole project root. `autogo` creates it only when the file is missing; afterward it is maintained by the main Agent, and reinstalls do not overwrite it.
 
 ## Usage Rules
 

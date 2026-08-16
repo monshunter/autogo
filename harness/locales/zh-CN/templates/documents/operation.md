@@ -27,7 +27,7 @@
 
 ## 执行
 
-运行目标版本的 `autogo -i`。不要手工删除 `.autogo/` 或 Agent 原生 Skill 目录，也不要用 `git reset` 清理项目改动。
+运行目标版本的 `autogo`。不要手工删除 `.autogo/` 或 Agent 原生 Skill 目录，也不要用 `git reset` 清理项目改动。
 
 ## 健康检查与观察
 

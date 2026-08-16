@@ -11,10 +11,11 @@ import (
 )
 
 const usage = `Usage:
-  autogo -i|--install [options] [target]
+  autogo [options] [target]
 
 Action:
-  -i, --install              Install or update the Harness
+  (default)                  Install or update the Harness
+  -i, --install              Explicit install alias (bare invocation is equivalent)
 
 Options:
   -a, --agent NAME           Agent host: codex or claude-code (default: codex)
@@ -143,9 +144,6 @@ func parse(arguments []string) (options, error) {
 			return options{}, fmt.Errorf("--help and --version must be used alone")
 		}
 		return result, nil
-	}
-	if !result.install {
-		return options{}, fmt.Errorf("--install is required")
 	}
 	if len(positionals) > 1 {
 		return options{}, fmt.Errorf("accepts at most one target directory")

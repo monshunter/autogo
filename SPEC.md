@@ -130,10 +130,10 @@ AutoGo installed successfully
 
 ### 5.1 命令形式
 
-CLI 只有安装或更新动作，不使用子命令：
+CLI 只有安装或更新动作，不使用子命令。安装/更新是唯一动作，裸调用 `autogo` 即执行，不需要动作参数；`-i`/`--install` 仍被接受为等价兼容别名：
 
 ```text
-autogo -i|--install [options] [target]
+autogo [options] [target]
 ```
 
 `target` 默认是当前工作目录。也可使用：
@@ -148,7 +148,7 @@ autogo -i|--install [options] [target]
 
 | 选项 | 合同 |
 |---|---|
-| `-i`, `--install` | 必需动作；同一次调用只能出现一次 |
+| `-i`, `--install` | 可选兼容别名，等价于裸调用；同一次调用只能出现一次 |
 | `-a`, `--agent NAME` | `codex` 或 `claude-code`，默认 `codex` |
 | `--lang LANG` | 支持 `zh-CN` 与 `en-US`；`zh`、`zh_CN` 规范化为 `zh-CN`，`en`、`en_US` 规范化为 `en-US` |
 | `--resource-root DIR` | 显式指定 Harness pack 根，用于开发和调试 |
@@ -392,8 +392,8 @@ Manifest 只拥有当前 catalog 允许的管理路径和托管区块名称；`m
 同一项目可以依次安装 Codex 与 Claude Code：
 
 ```bash
-autogo -i -a codex
-autogo -i -a claude-code
+autogo -a codex
+autogo -a claude-code
 ```
 
 共存合同：
@@ -697,7 +697,7 @@ AutoGo 交付满足以下条件才算完成：
 - AC-HAR-004：Skill frontmatter 只包含匹配目录名的 `name` 和 `description`。
 - AC-HAR-005：Skill 内不重复根路由章节，不引用另一 Agent 的原生目录。
 - AC-HAR-006：参考样例不存在 `.tmpl`、双花括号变量、开头 Front Matter 和空章节。
-- AC-HAR-007：`autogo -i` 在同一事务内验证管理文件和托管区块安装结果；失败回滚，安装后不依赖 Harness 自检 Skill。
+- AC-HAR-007：`autogo` 在同一事务内验证管理文件和托管区块安装结果；失败回滚，安装后不依赖 Harness 自检 Skill。
 - AC-HAR-008：共同资源和全部 Skill 不包含会影响路由的历史风险等级，也不允许“Standard 可无正式 Plan”或普通失败自动回滚语义。
 - AC-HAR-009：Codex `AGENTS.md` 与 Claude Code `CLAUDE.md` 从同一 ROOT-CONTRACT 渲染，除 Host Adapter token 外正文一致。
 - AC-HAR-010：Change Review 与 Close 只检查当前用户任务、必要 Evidence、Progress 和 Git，不检查 Harness 安装、固定 Skill 文案或无关元流程制品。

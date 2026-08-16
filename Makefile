@@ -87,7 +87,7 @@ acceptance: prepare-temp
 	mkdir -p "$(TEMP_DIR)/codex-project" "$(TEMP_DIR)/claude-project"
 	printf '%s\n' 'preexisting Codex root instructions' > "$(TEMP_DIR)/codex-project/AGENTS.md"
 	printf '%s\n' 'preexisting Claude root instructions' > "$(TEMP_DIR)/claude-project/CLAUDE.md"
-	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo --lang zh-CN --install --target codex-project
+	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo --lang zh-CN --target codex-project
 	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i --agent claude-code claude-project
 	cd "$(TEMP_DIR)" && test -f codex-project/AGENTS.md && test -f codex-project/docs/AGENTS.md
 	cd "$(TEMP_DIR)" && test -f claude-project/CLAUDE.md && test -f claude-project/docs/CLAUDE.md
@@ -113,30 +113,30 @@ acceptance: prepare-temp
 	cd "$(TEMP_DIR)" && printf '%s\n' 'local skill edit' >> codex-project/.agents/skills/autogo-change-close/SKILL.md
 	cd "$(TEMP_DIR)" && printf '%s\n' 'project-owned-root' >> codex-project/AGENTS.md
 	cd "$(TEMP_DIR)" && sed 's/Fast = 明确 AND 局部 AND 可逆 AND 可验/Fast = CORRUPTED/' codex-project/AGENTS.md > codex-project/AGENTS.tmp && mv codex-project/AGENTS.tmp codex-project/AGENTS.md
-	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i codex-project
+	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo codex-project
 	cd "$(TEMP_DIR)" && grep -qx '# Project-owned Specs rules' codex-project/docs/specs/README.md
 	cd "$(TEMP_DIR)" && grep -qx 'project-owned state' codex-project/PROGRESS.md
 	cd "$(TEMP_DIR)" && mode="$$(stat -c '%a' codex-project/PROGRESS.md 2>/dev/null || stat -f '%Lp' codex-project/PROGRESS.md)" && test "$$mode" = 600
 	cd "$(TEMP_DIR)" && ! grep -q 'local skill edit' codex-project/.agents/skills/autogo-change-close/SKILL.md
 	cd "$(TEMP_DIR)" && grep -q 'Fast = 明确 AND 局部 AND 可逆 AND 可验' codex-project/AGENTS.md
 	cd "$(TEMP_DIR)" && ! grep -q 'project-owned-root\|AGENT-HARNESS:BEGIN ROOT-CONTRACT' codex-project/AGENTS.md
-	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i coexist-project
+	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo coexist-project
 	cd "$(TEMP_DIR)" && printf '%s\n' 'shared state' >> coexist-project/PROGRESS.md
 	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i --agent claude-code coexist-project
 	cd "$(TEMP_DIR)" && test -f coexist-project/.autogo/manifests/codex.json && test -f coexist-project/.autogo/manifests/claude-code.json
 	cd "$(TEMP_DIR)" && grep -qx 'shared state' coexist-project/PROGRESS.md
 	cd "$(TEMP_DIR)" && test "$$(grep -c 'AGENT-HARNESS:BEGIN DOCS-README' coexist-project/docs/README.md)" = 1
 	cd "$(TEMP_DIR)" && test ! -e dry-run-project
-	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i --dry-run dry-run-project
+	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo --dry-run dry-run-project
 	cd "$(TEMP_DIR)" && test ! -e dry-run-project
-	cd "$(TEMP_DIR)" && ! env AUTOGO_HOME="$(TEMP_DIR)/missing-home" PATH="$(ACCEPTANCE_BIN):$$PATH" autogo -i --dry-run invalid-project
-	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i --lang en-US en-project
+	cd "$(TEMP_DIR)" && ! env AUTOGO_HOME="$(TEMP_DIR)/missing-home" PATH="$(ACCEPTANCE_BIN):$$PATH" autogo --dry-run invalid-project
+	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo --lang en-US en-project
 	cd "$(TEMP_DIR)" && test -f en-project/AGENTS.md && test -f en-project/docs/AGENTS.md
 	cd "$(TEMP_DIR)" && test "$$(find en-project/.agents/skills -type f -name SKILL.md | wc -l | tr -d ' ')" = 24
 	cd "$(TEMP_DIR)" && test ! -e en-project/.autogo/backups
 	cd "$(TEMP_DIR)" && grep -q '"locale": "en-US"' en-project/.autogo/manifests/codex.json
 	cd "$(TEMP_DIR)" && grep -q 'Fast = Clear AND Local AND Reversible AND Verifiable' en-project/AGENTS.md
-	cd "$(TEMP_DIR)" && env PATH="$(ACCEPTANCE_BIN):$$PATH" autogo -i --resource-root "$(PACK_SOURCE)" --dry-run dry-run-project
+	cd "$(TEMP_DIR)" && env PATH="$(ACCEPTANCE_BIN):$$PATH" autogo --resource-root "$(PACK_SOURCE)" --dry-run dry-run-project
 	cd "$(TEMP_DIR)" && ! env $(ACCEPTANCE_PATH) autogo -i --agent cursor invalid-project
 
 clean-build:
