@@ -3,7 +3,8 @@
   "name": "core",
   "default_locale": "zh-CN",
   "supported_locales": [
-    "zh-CN"
+    "zh-CN",
+    "en-US"
   ],
   "resources": [
     {

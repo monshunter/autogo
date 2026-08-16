@@ -69,7 +69,7 @@ prepare-temp:
 	mkdir -p "$(TEMP_DIR)"
 
 acceptance: prepare-temp
-	cd "$(TEMP_DIR)" && rm -rf autogo-home go-bin codex-project claude-project coexist-project dry-run-project invalid-project install-output.txt
+	cd "$(TEMP_DIR)" && rm -rf autogo-home go-bin codex-project claude-project coexist-project en-project dry-run-project invalid-project install-output.txt
 	mkdir -p "$(ACCEPTANCE_HOME)/bin" "$(ACCEPTANCE_HOME)/packs/core/retired-layout"
 	touch "$(ACCEPTANCE_HOME)/bin/autogo" "$(ACCEPTANCE_HOME)/packs/core/retired-layout/pack.json"
 	@$(MAKE) install AUTOGO_HOME="$(ACCEPTANCE_HOME)" BINDIR="$(ACCEPTANCE_BIN)" >"$(TEMP_DIR)/install-output.txt"
@@ -130,7 +130,12 @@ acceptance: prepare-temp
 	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i --dry-run dry-run-project
 	cd "$(TEMP_DIR)" && test ! -e dry-run-project
 	cd "$(TEMP_DIR)" && ! env AUTOGO_HOME="$(TEMP_DIR)/missing-home" PATH="$(ACCEPTANCE_BIN):$$PATH" autogo -i --dry-run invalid-project
-	cd "$(TEMP_DIR)" && ! env $(ACCEPTANCE_PATH) autogo -i --lang en-US invalid-project
+	cd "$(TEMP_DIR)" && $(ACCEPTANCE_PATH) autogo -i --lang en-US en-project
+	cd "$(TEMP_DIR)" && test -f en-project/AGENTS.md && test -f en-project/docs/AGENTS.md
+	cd "$(TEMP_DIR)" && test "$$(find en-project/.agents/skills -type f -name SKILL.md | wc -l | tr -d ' ')" = 24
+	cd "$(TEMP_DIR)" && test ! -e en-project/.autogo/backups
+	cd "$(TEMP_DIR)" && grep -q '"locale": "en-US"' en-project/.autogo/manifests/codex.json
+	cd "$(TEMP_DIR)" && grep -q 'Fast = Clear AND Local AND Reversible AND Verifiable' en-project/AGENTS.md
 	cd "$(TEMP_DIR)" && env PATH="$(ACCEPTANCE_BIN):$$PATH" autogo -i --resource-root "$(PACK_SOURCE)" --dry-run dry-run-project
 	cd "$(TEMP_DIR)" && ! env $(ACCEPTANCE_PATH) autogo -i --agent cursor invalid-project
 
@@ -138,4 +143,4 @@ clean-build:
 	rm -rf "$(BUILD_DIR)" "$(DIST_DIR)"
 
 clean-temp: prepare-temp
-	cd "$(TEMP_DIR)" && rm -rf autogo-home go-bin codex-project claude-project coexist-project dry-run-project invalid-project gocache gomodcache tmp install-output.txt
+	cd "$(TEMP_DIR)" && rm -rf autogo-home go-bin codex-project claude-project coexist-project en-project dry-run-project invalid-project gocache gomodcache tmp install-output.txt

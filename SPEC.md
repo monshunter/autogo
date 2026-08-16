@@ -32,7 +32,7 @@ AutoGo 必须满足以下目标：
 5. 为目标项目一次性提供完整根治理文件、docs 治理区块、24 个 Skill、12 份参考样例、全局 Progress 入口和 10 个 docs 工作区；
 6. 对已有项目采用明确的所有权模型：管理文件覆盖，托管区块只替换区块正文，project seed 只在缺失时创建；
 7. 用项目 Manifest 只记录安装 owner、管理路径和托管区块名称，不保存内容 checksum，也不建立任务 Runtime 或第二状态机；
-8. 仅发行 `zh-CN` Harness；
+8. 发行 `zh-CN` 与 `en-US` 两套对等 Harness；
 9. 支持 macOS 与 Linux 的 amd64、arm64 构建；
 10. 安装和更新只依赖 Go，Skill 内包的辅助脚本只依赖 Python 3 标准库。
 
@@ -49,7 +49,7 @@ AutoGo 不负责：
 - 自动执行生产部署、数据删除、Secret、权限或其他高风险副作用；
 - 替代 Git、CI、测试框架、Issue Tracker 或项目管理平台；
 - 支持 Codex、Claude Code 之外的 Agent；
-- 提供英文 Harness 或 Windows 安装合同；
+- 提供 Windows 安装合同；
 - 修改用户的 `PATH`、Shell 配置或项目无关文件；
 - 提供项目 Harness 卸载动作。
 
@@ -150,7 +150,7 @@ autogo -i|--install [options] [target]
 |---|---|
 | `-i`, `--install` | 必需动作；同一次调用只能出现一次 |
 | `-a`, `--agent NAME` | `codex` 或 `claude-code`，默认 `codex` |
-| `--lang LANG` | 当前只支持 `zh-CN`；`zh` 与 `zh_CN` 规范化为 `zh-CN` |
+| `--lang LANG` | 支持 `zh-CN` 与 `en-US`；`zh`、`zh_CN` 规范化为 `zh-CN`，`en`、`en_US` 规范化为 `en-US` |
 | `--resource-root DIR` | 显式指定 Harness pack 根，用于开发和调试 |
 | `-t`, `--target DIR` | 指定目标项目，默认 `.` |
 | `--dry-run` | 生成完整预览和报告，不创建目录、不写文件 |
@@ -188,7 +188,14 @@ autogo -i|--install [options] [target]
 harness/
 ├── pack.json
 └── locales/
-    └── zh-CN/
+    ├── zh-CN/
+    │   ├── blocks/
+    │   ├── skills/
+    │   ├── templates/
+    │   ├── workspaces/
+    │   ├── README.md
+    │   └── INDEX.md
+    └── en-US/
         ├── blocks/
         ├── skills/
         ├── templates/
@@ -202,8 +209,8 @@ harness/
 - `schema_version`：`1`；
 - `name`：`core`；
 - `default_locale`：`zh-CN`；
-- `supported_locales`：仅 `zh-CN`；
-- 资源总数：65；
+- `supported_locales`：`zh-CN` 与 `en-US`；
+- 资源总数：65（每种语言各一套对等资源）；
 - 资源类型：2 个 block、42 个 file、21 个 seed。
 
 ### 6.2 资源条目
@@ -653,7 +660,7 @@ AutoGo 交付满足以下条件才算完成：
 
 - AC-CLI-001：无安装动作时拒绝执行；help/version 只能单独使用。
 - AC-CLI-002：默认 Agent 为 Codex，显式 Claude Code 可安装，未知 Agent 被拒绝。
-- AC-CLI-003：`zh`、`zh_CN` 和 `zh-CN` 解析为 `zh-CN`，其他语言被拒绝。
+- AC-CLI-003：`zh`、`zh_CN` 和 `zh-CN` 解析为 `zh-CN`，`en`、`en_US` 和 `en-US` 解析为 `en-US`，其他语言被拒绝。
 - AC-CLI-004：资源根遵循显式参数、环境变量、个人安装目录的优先级。
 - AC-CLI-005：资源缺失、未登记、路径不安全、symlink 或非普通文件时拒绝安装。
 - AC-CLI-006：dry-run 对存在和不存在的 target 都不写入。

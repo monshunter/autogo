@@ -18,7 +18,7 @@ Action:
 
 Options:
   -a, --agent NAME           Agent host: codex or claude-code (default: codex)
-      --lang LANG            Harness language: zh-CN (default: zh-CN)
+      --lang LANG            Harness language: zh-CN or en-US (default: zh-CN)
       --resource-root DIR    Load a Harness pack from DIR (for development/debugging)
   -t, --target DIR           Target project (default: current directory)
       --dry-run              Preview without writing

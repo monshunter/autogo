@@ -8,7 +8,7 @@ v0.3.0 的主要变化：
 
 - Skills、完整参考样例、治理区块和辅助脚本从 Go raw string 迁移到独立 `harness/` 资源包；
 - `make install` 把二进制安装到 Go 的 binary 路径，并将完整资源包整体替换到 `~/.autogo/harness/`；
-- `--lang` 是全局 Harness 语言参数，MVP 默认且仅发行 `zh-CN`，英文翻译留待 MVP 完成后；
+- `--lang` 是全局 Harness 语言参数，默认 `zh-CN`，同时发行 `zh-CN` 与 `en-US`；
 - Harness 不维护版本号或资源正文 checksum；安装 Manifest 只记录 AutoGo 版本、资源包、语言和管理路径；
 - `autogo -i` 对 AutoGo 管理文件执行覆盖安装，并在同一事务内验证结果；安装后的 Skills 不自检 Harness；
 - 默认适配 Codex，也可以通过参数选择 Claude Code；
@@ -34,7 +34,9 @@ $(go env GOBIN)/autogo
 ~/.autogo/
 └── harness/
     ├── pack.json
-    └── locales/zh-CN/
+    └── locales/
+        ├── zh-CN/
+        └── en-US/
 ```
 
 可以覆盖资源安装根或二进制目录：
@@ -93,7 +95,7 @@ Harness 语言通过全局 `--lang` 指定：
 autogo --lang zh-CN -i /path/to/project
 ```
 
-`zh` 会规范化为 `zh-CN`。当前中文 MVP 只发行 `zh-CN`；`en-US` 会明确拒绝，不会回退到中文或半翻译内容。同一项目内的 Codex 与 Claude Code 必须使用相同语言。
+`zh` 会规范化为 `zh-CN`，`en` 与 `en_US` 会规范化为 `en-US`。`zh-CN` 是默认语言；`en-US` 发行完整的英文 Harness。两种语言都是完整的对等发行物，不会回退到另一种语言或半翻译内容。同一项目内的 Codex 与 Claude Code 必须使用相同语言。
 
 开发或调试未安装的资源包时，可以显式覆盖资源根：
 
@@ -344,7 +346,7 @@ WORKGRAPH.yaml
 
 ## 9. 外置 Harness 资源包
 
-Harness 材料直接维护在 `harness/`：`pack.json` 只声明资源 ID、类型、作用域、目标路径和文件模式，不复制资源正文 checksum；当前全部发行内容位于 `locales/zh-CN/`。Skill 的脚本和资料必须与 `SKILL.md` 一起保存在对应 Skill 目录，语言是资源包内的一级路由维度，不占用 `~/.autogo` 顶层。
+Harness 材料直接维护在 `harness/`：`pack.json` 只声明资源 ID、类型、作用域、目标路径和文件模式，不复制资源正文 checksum；发行内容按语言分别位于 `locales/zh-CN/` 与 `locales/en-US/`。Skill 的脚本和资料必须与 `SKILL.md` 一起保存在对应 Skill 目录，语言是资源包内的一级路由维度，不占用 `~/.autogo` 顶层。
 
 `internal/resources/` 只保留固定资源根解析、资源包加载、locale 规范化与结构安全校验；Agent 适配器只保存目标目录和治理文件名映射。Go 源码不再保存 Skill、模板或治理正文。
 
@@ -380,7 +382,7 @@ Go 格式、单元测试、竞态检查、静态检查和交叉编译仍在项�
 
 - 从 `temp/` 的 `PATH` 直接调用 `autogo`；
 - 默认 Codex、显式 Claude Code，以及同项目共存；
-- `zh-CN` 默认/显式选择、尚未发行的 `en-US` 拒绝、资源包缺失 fail closed；
+- `zh-CN` 默认/显式选择、`en-US` 显式选择、其他语言拒绝、资源包缺失 fail closed；
 - dry-run、幂等更新和非法 Agent 拒绝；
 - 生成项目中的 24 个 `autogo-` 前缀 Skill、Agent 对应目录、模板、治理文件、Manifest 和具体正文，且不生成共享 `internal/`、`templates/workspace/` 或 `workflows/` 目录；
 - 已有根 `AGENTS.md` / `CLAUDE.md` 被所选 Agent 的当前治理正文直接替换，未选择 Agent 的根治理文件保持不变；

@@ -346,7 +346,7 @@ func CanonicalLocale(value string) (string, error) {
 	case "en", "en-us":
 		return "en-US", nil
 	default:
-		return "", fmt.Errorf("invalid Harness language %q (use zh-CN; en-US will be added after the MVP)", value)
+		return "", fmt.Errorf("invalid Harness language %q (use zh-CN or en-US)", value)
 	}
 }
 

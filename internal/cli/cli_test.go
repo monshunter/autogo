@@ -93,7 +93,7 @@ func TestRunHelpShowsSingleInstallAction(t *testing.T) {
 	}
 }
 
-func TestRunLoadsExternalChinesePackAndRejectsUnavailableEnglish(t *testing.T) {
+func TestRunLoadsExternalChineseAndEnglishPacks(t *testing.T) {
 	_, filename, _, ok := runtime.Caller(0)
 	if !ok {
 		t.Fatal("resolve CLI test source path")
@@ -113,8 +113,18 @@ func TestRunLoadsExternalChinesePackAndRejectsUnavailableEnglish(t *testing.T) {
 
 	stdout.Reset()
 	stderr.Reset()
-	arguments = []string{"-i", "--dry-run", "--lang", "en-US", "--resource-root", resourceRoot, target}
-	if code := Run(arguments, &stdout, &stderr); code != 1 || !strings.Contains(stderr.String(), "supported: zh-CN") {
-		t.Fatalf("English MVP rejection: exit=%d stderr=%q", code, stderr.String())
+	arguments = []string{"-i", "--dry-run", "--lang", "en", "--resource-root", resourceRoot, target}
+	if code := Run(arguments, &stdout, &stderr); code != 0 {
+		t.Fatalf("English pack: exit=%d stderr=%s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "lang=en-US") {
+		t.Fatalf("English locale not canonicalized in output: %q", stdout.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	arguments = []string{"-i", "--dry-run", "--lang", "ja", "--resource-root", resourceRoot, target}
+	if code := Run(arguments, &stdout, &stderr); code != 1 || !strings.Contains(stderr.String(), "invalid Harness language") || !strings.Contains(stderr.String(), "zh-CN or en-US") {
+		t.Fatalf("unsupported language rejection: exit=%d stderr=%q", code, stderr.String())
 	}
 }

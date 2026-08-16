@@ -121,3 +121,11 @@ Status: 已完成
 Plans:
 - [x] [PLAN-012：修正根治理文件覆盖安装语义](docs/plans/PLAN-012.md)
 ---
+
+---
+ID: OBJ-013
+Objective: 参考 harness/locales/zh-CN 添加对等的 en-US locale，达到 AutoGo 中英双语 Harness 支持
+Status: 已完成
+Plans:
+- [x] [PLAN-013：发行英文 Harness locale](docs/plans/PLAN-013.md)
+---

@@ -183,7 +183,7 @@ func TestCatalogShapeAndContent(t *testing.T) {
 	}
 }
 
-func TestChineseMVPCatalogMetadata(t *testing.T) {
+func TestDefaultChineseCatalogMetadata(t *testing.T) {
 	if err := Validate(testPackRoot(t)); err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +191,7 @@ func TestChineseMVPCatalogMetadata(t *testing.T) {
 		t.Fatalf("unexpected pack identity: %#v", testCatalog)
 	}
 	if testCatalog.Locale != DefaultLocale {
-		t.Fatalf("unexpected MVP locale: %q", testCatalog.Locale)
+		t.Fatalf("unexpected default locale: %q", testCatalog.Locale)
 	}
 	if DefaultLocale != "zh-CN" {
 		t.Fatalf("default locale = %q, want zh-CN", DefaultLocale)
@@ -205,10 +205,57 @@ func TestChineseMVPCatalogMetadata(t *testing.T) {
 	}
 }
 
-func TestLoadRejectsUnavailableEnglishLocale(t *testing.T) {
+func TestLoadsEnglishLocale(t *testing.T) {
 	root := testPackRoot(t)
-	if _, err := Load(root, "en-US"); err == nil || !strings.Contains(err.Error(), "supported: zh-CN") {
-		t.Fatalf("English MVP rejection = %v", err)
+	catalog, err := Load(root, "en-US")
+	if err != nil {
+		t.Fatalf("load English locale: %v", err)
+	}
+	if catalog.Locale != "en-US" {
+		t.Fatalf("English catalog locale = %q, want en-US", catalog.Locale)
+	}
+	if got, want := len(catalog.Files()), 42; got != want {
+		t.Fatalf("English Files() count = %d, want %d", got, want)
+	}
+	if got, want := len(catalog.Blocks()), 2; got != want {
+		t.Fatalf("English Blocks() count = %d, want %d", got, want)
+	}
+	if got, want := len(catalog.Seeds()), 21; got != want {
+		t.Fatalf("English Seeds() count = %d, want %d", got, want)
+	}
+	for _, alias := range []string{"en", "en_US", "en-us"} {
+		aliasCatalog, err := Load(root, alias)
+		if err != nil {
+			t.Fatalf("load %q: %v", alias, err)
+		}
+		if aliasCatalog.Locale != "en-US" {
+			t.Fatalf("locale %q resolved to %q, want en-US", alias, aliasCatalog.Locale)
+		}
+	}
+}
+
+func TestEnglishCatalogHasNoChineseContent(t *testing.T) {
+	root := testPackRoot(t)
+	catalog, err := Load(root, "en-US")
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(name, content string) {
+		t.Helper()
+		for _, r := range content {
+			if r >= 0x4E00 && r <= 0x9FFF {
+				t.Errorf("%s retains Chinese character %q", name, r)
+			}
+		}
+	}
+	for _, asset := range catalog.Files() {
+		check("asset "+asset.Path, asset.Content)
+	}
+	for _, block := range catalog.Blocks() {
+		check("block "+block.Name, block.Content)
+	}
+	for _, seed := range catalog.Seeds() {
+		check("seed "+seed.Path, seed.Content)
 	}
 }
 
